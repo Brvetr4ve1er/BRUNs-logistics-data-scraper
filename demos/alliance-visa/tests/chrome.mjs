@@ -17,7 +17,11 @@ try {
   await tab.waitForSelector("dialog[open] img");
   await tab.click("#close");
   for(const traveler of family.travelers){
-    await tab.click("#choose");
+    await tab.bringToFront();
+    await tab.evaluate(async()=>{const w=await chrome.windows.getCurrent();await chrome.windows.update(w.id,{focused:true});window.scrollTo(0,0);});
+    await tab.waitForFunction(()=>document.hasFocus());
+    await tab.locator("#choose").click();
+    console.log("Requested popup",traveler.document_number,await tab.evaluate(()=>document.querySelector("#status").textContent));
     const target=await browser.waitForTarget(t=>t.url()===base+"popup.html",{timeout:10000});
     const popup=await target.asPage();
     await popup.waitForSelector(".person");
