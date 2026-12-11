@@ -45,7 +45,7 @@ form.addEventListener("alliance-filled", () => {
 });
 form.addEventListener("reset", () => {
   delete form.dataset.traveler;
-  queueMicrotask(count);
+  setTimeout(count, 0);
   $("status").textContent = "Formulaire effacé. Choisissez un autre voyageur.";
 });
 form.addEventListener("submit", event => {
