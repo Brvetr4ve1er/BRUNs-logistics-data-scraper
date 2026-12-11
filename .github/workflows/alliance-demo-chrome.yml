@@ -1,0 +1,21 @@
+name: Alliance demo in Chrome
+on:
+  push:
+    branches: [demo/alliance-visa-assistant]
+    paths: ['demos/alliance-visa/**', '.github/workflows/alliance-demo-chrome.yml']
+permissions:
+  contents: read
+jobs:
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install test-only dependencies
+        working-directory: demos/alliance-visa/tests
+        run: npm install --no-save puppeteer@24.37.5
+      - name: Test the three passports with the Chrome toolbar popup
+        run: xvfb-run -a node demos/alliance-visa/tests/chrome.mjs demos/alliance-visa/extension
