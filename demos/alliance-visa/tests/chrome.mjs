@@ -5,7 +5,7 @@ import puppeteer from "puppeteer";
 
 const ext=resolve(process.argv[2]);
 const family=JSON.parse(await readFile(resolve(ext,"family.json"),"utf8"));
-const browser=await puppeteer.launch({headless:false,enableExtensions:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+const browser=await puppeteer.launch({pipe:true,headless:false,enableExtensions:true,args:["--enable-unsafe-extension-debugging","--no-sandbox","--disable-dev-shm-usage"]});
 try {
   const session=await browser.target().createCDPSession();
   const {id}=await session.send("Extensions.loadUnpacked",{path:ext});
