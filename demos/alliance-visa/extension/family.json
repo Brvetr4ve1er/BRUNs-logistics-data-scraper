@@ -1,0 +1,42 @@
+{
+  "family": "Mazouni",
+  "case": "AT-014",
+  "travelers": [
+    {
+      "id": 1,
+      "scan": "specimens/nadia.png",
+      "surname": "MAZOUNI",
+      "given_names": "NADIA",
+      "dob": "1988-04-16",
+      "sex": "F",
+      "nationality": "DZA",
+      "document_number": "DEMO-701",
+      "expiry_date": "2031-05-14",
+      "issuing_country": "DZA"
+    },
+    {
+      "id": 2,
+      "scan": "specimens/samir.png",
+      "surname": "MAZOUNI",
+      "given_names": "SAMIR",
+      "dob": "1986-09-23",
+      "sex": "M",
+      "nationality": "DZA",
+      "document_number": "DEMO-702",
+      "expiry_date": "2032-07-18",
+      "issuing_country": "DZA"
+    },
+    {
+      "id": 3,
+      "scan": "specimens/ines.png",
+      "surname": "MAZOUNI",
+      "given_names": "INES",
+      "dob": "2016-11-08",
+      "sex": "F",
+      "nationality": "DZA",
+      "document_number": "DEMO-703",
+      "expiry_date": "2030-02-12",
+      "issuing_country": "DZA"
+    }
+  ]
+}

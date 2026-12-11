@@ -1,0 +1,8 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Choisir un voyageur</title><link rel="stylesheet" href="style.css"></head>
+<body class="popup"><header class="pophead"><img class="logo" src="alliance.svg" alt="Alliance Travel"><div><b>Alliance Travel</b><small>Assistant visa · BRUNs</small></div></header>
+<main class="popmain"><div class="kicker" id="caseRef"></div><h1>Choisir un voyageur</h1>
+<label for="search" class="sr">Chercher un nom ou un numéro</label><input id="search" type="search" placeholder="Nom ou numéro de passeport…" autocomplete="off">
+<div id="people" class="people" role="group" aria-label="Voyageurs"></div><p id="empty" hidden>Aucun voyageur trouvé.</p>
+<section id="preview" hidden><div class="kicker">Aperçu du passeport</div><dl id="summary"></dl></section>
+<button class="primary" id="fill" disabled>Remplir le formulaire</button><p class="feedback" role="status" id="feedback"></p>
+<button class="textbtn" id="open">Ouvrir le formulaire de démonstration ↗</button></main><script src="popup.js" type="module"></script></body></html>

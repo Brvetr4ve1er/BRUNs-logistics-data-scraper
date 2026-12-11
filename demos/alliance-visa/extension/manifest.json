@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Alliance Travel · Bureau visas",
+  "description": "Rechercher un voyageur fictif du dossier BRUNs et remplir un formulaire de démonstration.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "127",
+  "action": {"default_popup": "popup.html", "default_title": "Choisir un voyageur"},
+  "options_page": "visa.html",
+  "background": {"service_worker": "start.js"},
+  "content_scripts": [{
+    "matches": ["http://127.0.0.1/alliance-visa/visa.html"],
+    "js": ["deliver.js"],
+    "run_at": "document_idle"
+  }]
+}

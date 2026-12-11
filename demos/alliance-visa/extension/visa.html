@@ -1,0 +1,17 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bureau visas · Alliance Travel</title><link rel="stylesheet" href="style.css"></head>
+<body class="desk"><header class="top"><div class="brand"><img class="logo" src="alliance.svg" alt="Alliance Travel"><b>Alliance Travel</b><span class="brandline"></span><span>Bureau visas</span></div><span class="demotag">Données fictives</span></header>
+<main class="layout"><header class="title"><div><div class="kicker">Espace agence &nbsp;/&nbsp; Visas</div><h1>Demande de visa</h1><p>Choisissez un voyageur, puis vérifiez ses informations avant de valider.</p></div><button class="primary" id="choose">Choisir un voyageur <span aria-hidden="true">↗</span></button></header>
+<aside class="case"><div class="casehero"><div class="casecode">DOSSIER FAMILLE <span id="ref"></span></div><h2 id="familyName">Famille</h2><div class="passportart" aria-hidden="true"></div></div><div class="casebody"><h3>Pièces du dossier</h3><p class="muted">Consulter les passeports fictifs</p><div id="sources"></div></div></aside>
+<div class="work"><div class="paper"><div class="paperhead"><div><div class="kicker">Formulaire de démonstration</div><h2>Fiche du demandeur</h2></div><span id="count" class="count">0 / 8</span></div>
+<form data-alliance-demo="1" id="visa" autocomplete="off">
+<fieldset><legend>Identité</legend><div class="grid">
+<label>Nom de famille<input name="surname" required></label><label>Prénoms<input name="given_names" required></label>
+<label>Date de naissance<input type="date" name="dob" required></label><label>Sexe<select name="sex" required><option value="">Sélectionner…</option><option value="F">Féminin</option><option value="M">Masculin</option></select></label>
+<label>Nationalité<select name="nationality" required><option value="">Sélectionner…</option><option value="DZA">Algérienne (DZA)</option></select></label></div></fieldset>
+<fieldset><legend>Document de voyage</legend><div class="grid">
+<label>Numéro du passeport<input name="document_number" required></label><label>Pays émetteur<select name="issuing_country" required><option value="">Sélectionner…</option><option value="DZA">Algérie (DZA)</option></select></label><label>Date d’expiration<input type="date" name="expiry_date" required></label></div></fieldset>
+<div class="actions"><button type="reset" class="textbtn">Effacer</button><button class="secondary" type="submit">Valider la saisie</button></div>
+</form></div><p role="status" id="status">Formulaire local. Aucune transmission.</p></div></main>
+<footer><span>Alliance Travel</span><span>BRUNs · Document Intelligence</span></footer>
+<dialog id="doc"><div class="dialoghead"><h2>Passeport fictif</h2><button class="textbtn" id="close">Fermer ✕</button></div><img id="scan" alt="Spécimen du voyageur"><p>Document de formation · Sans valeur officielle</p></dialog>
+<script src="deliver.js" defer></script><script src="visa.js" type="module"></script></body></html>
