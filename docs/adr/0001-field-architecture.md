@@ -68,8 +68,9 @@ never sent to a server. The phone checks that the hub's key matches `KEY_ID`.
 Runs in its own process, never touches the database. Field names are in `field/fields.py`.
 
 **Evidence levels:** A check digit passes and a second reading agrees; B two independent
-readings agree; C one reading; D conflict, repair or handwriting. Only A skips a person.
-Names, nationality and sex are never A, because no check digit covers them.
+readings agree; C one reading; D conflict, repair or doubt. Only A skips a person.
+Names, nationality and sex are never A, because no check digit covers them. The rules are in
+`field/extract/evidence.py`.
 
 **Approval:** every required field filled, and every field that is not A confirmed by a person.
 
@@ -82,13 +83,20 @@ the office, remote sync, passport chip reading, logistics, and moving data from 
 
 - The reader is a separate process with a time limit and no secrets in its environment, but it
   runs under the same Windows account. A restricted account would be stronger.
-- An administrator of the PC can rewrite the audit log. Copy the latest hash off the PC daily.
-- Not yet run on Windows, on the office PC or on real phones. The report lists eight tests to do first.
+- An administrator of the PC can rewrite the audit log. Every backup compares it with the hash on the drive.
+- The hub key is tied to the PC, not to one Windows account, because setup and the services use different
+  accounts. On the PC, folder permissions protect it.
+- The hub key and the backup password cannot be changed after setup.
+- Handwriting is not detected. Clear handwriting can be read as C like print; a person still confirms it.
+- The reader was only measured on made-up documents. Its French labels come from general knowledge of the
+  forms: extend `LABELS` in `field/extract/printed.py` when real ones differ.
+- Printed Arabic was only tested against a stand-in server, and the installer does not install the real one.
+- Not yet run on Windows, on the office PC or on real phones. `docs/hub/before-real-documents.md` lists eight tests to do first.
 
 ## Before any real document
 
-1. File the ANPDP declaration and wait for the answer. 2. Turn on BitLocker with a start-up PIN.
-3. Lock the paper copy of the hub key away from the PC. 4. Restore a backup on another PC.
+Complete [`docs/hub/before-real-documents.md`](../hub/before-real-documents.md): ANPDP declaration, BitLocker with a
+PIN, paper copies of the key, and a restore on another PC.
 
 ## Work plan
 

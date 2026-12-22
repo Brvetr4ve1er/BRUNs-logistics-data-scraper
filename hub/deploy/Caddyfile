@@ -1,0 +1,67 @@
+# HTTPS for the hub. The HubCaddy service sets HUB_HOST and CADDY_STORAGE;
+# DNS_TOKEN comes from C:\FieldHub\caddy\dns-token.env, which only it can read.
+{
+	admin off
+	persist_config off
+
+	# Port 80 stays closed. Phones start from a QR code that already says https,
+	# and a plain http page is something a stranger on the Wi-Fi could imitate.
+	auto_https disable_redirects
+
+	storage file_system {$CADDY_STORAGE}
+
+	servers {
+		# No HTTP/3: it needs a second open port (UDP) and gains nothing on Wi-Fi.
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			# A 20 MB photo at 0.3 Mbit/s takes about nine minutes.
+			read_body 10m
+			write 12m
+			idle 2m
+		}
+	}
+
+	# There is no access log: the hub's own audit log records who opened what.
+	# Errors are logged without the address, the headers or anything searched for.
+	log default {
+		level WARN
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp \?.* ?...
+				request>headers delete
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+			}
+		}
+	}
+}
+
+https://{$HUB_HOST} {
+	# begin certificate
+	tls {
+		dns cloudflare {env.DNS_TOKEN}
+		# Ask public servers: an office router may hide or cache the answer.
+		resolvers 1.1.1.1 8.8.8.8
+	}
+	# end certificate
+
+	# The same limit as serve.py.
+	request_body {
+		max_size 20MiB
+	}
+
+	reverse_proxy 127.0.0.1:8000 {
+		# serve.py believes X-Forwarded-For and -Proto. Caddy replaces whatever the
+		# visitor put there, as long as no trusted_proxies are set above.
+		header_up -Forwarded
+		header_up -X-Real-Ip
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 2m
+		}
+	}
+}

@@ -1,0 +1,3 @@
+# Windows PowerShell and cmd read these; Go and Caddy read the rest.
+*.cmd text eol=crlf
+caddy/* text eol=lf
