@@ -38,6 +38,9 @@ python/
 
 # Tesseract / OCR related noise
 *.html
+# ...but never the app's own pages: without them a fresh clone has no UI
+!core/api/templates/**/*.html
+!hub/**/*.html
 tessdata/
 !tessdata/*.traineddata # Maybe keep traineddata? Actually usually excluded if large
 models/
@@ -83,3 +86,9 @@ unicharambigs.5.html
 unicharset.5.html
 unicharset_extractor.1.html
 wordlist2dawg.1.html
+
+# Hub: secrets, scans and databases never belong in git
+hub/data/
+hub/.env
+hub/staticfiles/
+node_modules/
