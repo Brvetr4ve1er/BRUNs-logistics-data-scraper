@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- The PNG icons are this drawing at 180, 192 and 512 pixels. -->
+  <rect width="512" height="512" fill="#0b3d70"/>
+  <rect x="146" y="106" width="220" height="300" rx="14" fill="#fff"/>
+  <circle cx="256" cy="204" r="46" fill="none" stroke="#0b3d70" stroke-width="22"/>
+  <path d="M190 300h132M190 350h132" stroke="#0b3d70" stroke-width="22" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,13 @@
+{
+  "name": "hub-phone",
+  "private": true,
+  "description": "Builds the encryption library the phone app uses. Only needed when age-encryption changes; the result is committed.",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild age.js --bundle --format=esm --target=es2022 --minify --legal-comments=eof --outfile=../field/static/phone/age.js"
+  },
+  "devDependencies": {
+    "age-encryption": "0.3.1",
+    "esbuild": "0.28.2"
+  }
+}

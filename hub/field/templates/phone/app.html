@@ -1,0 +1,25 @@
+{% load static %}<!doctype html>
+<html lang="fr" data-version="{{ version }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Photos de documents</title>
+  <meta name="theme-color" content="#0b3d70">
+  <meta name="apple-mobile-web-app-title" content="Documents">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="{% url 'phone:manifest' %}">
+  <link rel="icon" href="{% static 'phone/icon.svg' %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{% static 'phone/icon-180.png' %}">
+  <link rel="stylesheet" href="{% static 'phone/app.css' %}">
+  <script type="module" src="{% static 'phone/app.js' %}"></script>
+</head>
+<body>
+  <div id="app">
+    <main>
+      <p>Chargement…</p>
+      <p>Si rien ne s’affiche, mettez à jour Chrome ou votre iPhone, puis rouvrez cette page.</p>
+      <p lang="ar" dir="rtl">إذا لم يظهر شيء، حدّث كروم أو نظام الآيفون ثم أعد فتح هذه الصفحة.</p>
+    </main>
+  </div>
+</body>
+</html>

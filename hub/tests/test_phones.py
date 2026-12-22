@@ -54,6 +54,14 @@ def test_retry_is_harmless_but_an_id_cannot_be_reused(phone, jpeg):
     assert (Capture.objects.count(), Job.objects.count()) == (1, 1)
 
 
+def test_phone_registered_again_gets_the_receipt_it_missed(phone, client, jpeg):
+    capture_id, sealed = phone.seal(jpeg)
+    phone.put(capture_id, sealed)
+    again = Phone(client)
+    again.enrol(devices.create_code(phone.user))
+    assert again.put(capture_id, sealed).status_code == 200
+
+
 def test_damaged_unsealed_and_wrong_key_uploads_are_refused(phone, jpeg):
     capture_id, sealed = phone.seal(jpeg)
     assert phone.put(capture_id, sealed, **{"X-Content-SHA256": "0" * 64}).status_code == 400

@@ -42,7 +42,9 @@ def receive(device: Device, capture_id: UUID, sealed: bytes) -> tuple[Capture, b
             AuditEntry.record("capture.received", user=device.user, device=device, obj=capture)
             sealing.store(capture_id, sealed)  # on disk before the commit, and so before we reply
             return capture, True
-    if existing.sha256 != digest or existing.device_id != device.pk:
+    # Whoever sends the same bytes already has the photo, so they may have the
+    # receipt: a phone that was registered again would otherwise never get it.
+    if existing.sha256 != digest:
         raise Conflict
     return existing, False
 
