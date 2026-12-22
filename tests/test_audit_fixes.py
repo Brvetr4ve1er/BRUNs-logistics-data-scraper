@@ -101,14 +101,14 @@ def test_mrz_clean_name_never_empties_a_real_name():
 
 def test_travel_validation_flags_future_dob():
     res = validate_extraction({"dob": "2090-01-01", "document_number": "AB1234567",
-                               "doc_type": "passport"}, module="travel")
+                               "document_type": "PASSPORT"}, module="travel")
     assert res["is_valid"] is False
     assert any(i["rule_id"] == "dob_in_past" for i in res["issues"])
 
 
 def test_travel_validation_flags_expiry_before_issue():
     res = validate_extraction({"issue_date": "2020-01-01", "expiry_date": "2015-01-01",
-                               "document_number": "AB1234567", "doc_type": "passport"},
+                               "document_number": "AB1234567", "document_type": "PASSPORT"},
                               module="travel")
     assert any(i["rule_id"] == "expiry_after_issue" for i in res["issues"])
 
@@ -116,7 +116,7 @@ def test_travel_validation_flags_expiry_before_issue():
 def test_travel_validation_passes_clean_passport():
     res = validate_extraction({"dob": "1985-03-12", "issue_date": "2020-01-01",
                                "expiry_date": "2030-01-01", "document_number": "AB1234567",
-                               "doc_type": "passport"}, module="travel")
+                               "document_type": "PASSPORT"}, module="travel")
     assert res["is_valid"] is True
 
 

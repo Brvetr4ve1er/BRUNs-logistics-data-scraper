@@ -96,8 +96,8 @@ class WeightSanityRule(ValidationRule):
 
     def validate(self, data: dict) -> list[str]:
         violations = []
-        net = data.get("poids_net")
-        gross = data.get("poids_brut")
+        net = data.get("net_weight_kg")
+        gross = data.get("gross_weight_kg")
         if isinstance(net, (int, float)) and isinstance(gross, (int, float)) and net > gross:
             violations.append(f"Net weight ({net}) cannot exceed gross weight ({gross})")
         if isinstance(gross, (int, float)) and gross > self.MAX_GROSS_KG:
@@ -115,7 +115,7 @@ class ContainerSizeRule(ValidationRule):
         super().__init__("container_size", "Container size must be a recognised size", "error")
 
     def validate(self, data: dict) -> list[str]:
-        size = data.get("taille")
+        size = data.get("size")
         if size and str(size) not in ALLOWED_CONTAINER_SIZES:
             return [f"Container size '{size}' is not a recognised size"]
         return []
@@ -128,8 +128,9 @@ class PortCodeFormatRule(ValidationRule):
 
     def validate(self, data: dict) -> list[str]:
         violations = []
-        for field in ("port_chargement", "port_dechargement"):
-            code = data.get(field)
+        for field in ("port_of_loading", "port_of_discharge"):
+            port = data.get(field)
+            code = port.get("code") if isinstance(port, dict) else None
             if code and not re.match(r"^[A-Z]{5}$", str(code)):
                 violations.append(f"Port code '{code}' for {field} does not follow UN/LOCODE format")
         return violations
@@ -150,11 +151,13 @@ LOGISTICS_RULES = [
 # but non-empty/structured). Unknown doc types only require a non-empty value.
 TRAVEL_DOC_NUMBER_PATTERNS = {
     "passport": r"^[A-Z0-9]{6,9}$",
-    "id": r"^[A-Z0-9]{5,15}$",
+    "id_card": r"^[A-Z0-9]{5,20}$",
     "visa": r"^[A-Z0-9]{6,12}$",
-    "bank": r"^[A-Z0-9]{6,34}$",
-    "registry": r"^[A-Z0-9/\-]{4,20}$",
 }
+
+# Civil-status and company documents carry their reference under another name,
+# or have none, so a missing passport-style number is not an error on them.
+TRAVEL_DOC_NUMBER_REQUIRED = {"passport", "id_card", "visa"}
 
 
 class ExpiryAfterIssueRule(ValidationRule):
@@ -206,12 +209,12 @@ class DocumentNumberRule(ValidationRule):
         super().__init__("document_number", "Document number must be present and well-formed", "error")
 
     def validate(self, data: dict) -> list[str]:
-        num = data.get("document_number")
-        if num is None or str(num).strip() == "":
-            return ["Document number is missing"]
-        doc_type = str(data.get("doc_type", "")).strip().lower()
+        num = re.sub(r"[\s\-]", "", str(data.get("document_number") or "")).upper()
+        doc_type = str(data.get("document_type") or "").strip().lower()
+        if not num:
+            return ["Document number is missing"] if doc_type in TRAVEL_DOC_NUMBER_REQUIRED else []
         pattern = TRAVEL_DOC_NUMBER_PATTERNS.get(doc_type)
-        if pattern and not re.match(pattern, str(num).strip().upper()):
+        if pattern and not re.match(pattern, num):
             return [f"Document number '{num}' is invalid for doc_type '{doc_type}'"]
         return []
 

@@ -196,8 +196,8 @@ def logistics_containers():
 # The JSON endpoint (paginated) and the Parquet endpoint (bulk) share the same
 # column projection and filters via the constants below so they can never drift.
 
-# Column projection + join, with a {where_sql} placeholder. No ORDER BY/LIMIT —
-# callers append those. Keeping this in one place guarantees the JSON and
+# Column projection + join, newest container first, with a {where_sql}
+# placeholder. Callers append LIMIT when they page. Keeping this in one place guarantees the JSON and
 # Parquet exports expose identical columns to Power BI.
 _SHIPMENTS_FULL_SELECT = """
     SELECT
@@ -311,6 +311,18 @@ def logistics_shipments_full():
         conn.close()
 
 
+# Every other exported column is text.
+_PARQUET_NUMERIC = {
+    "shipment_id": int,
+    "container_id": int,
+    "Nbr jours surestarie estimés": int,
+    "Nbr jours perdu en douane": int,
+    "Nbr jour surestarie Facturé": int,
+    "Montant facturé (DA)": float,
+    "Taux de change": float,
+}
+
+
 @app.route("/api/logistics/shipments_full.parquet")
 def logistics_shipments_full_parquet():
     """Bulk Apache Parquet export of the flat shipments + containers view.
@@ -342,53 +354,58 @@ def logistics_shipments_full_parquet():
     # materializing every row + a transposed copy + the whole compressed buffer in
     # memory at once. pq.ParquetWriter flushes each RecordBatch incrementally.
     _BATCH_SIZE = 5000
-    tmp = tempfile.NamedTemporaryFile(suffix=".parquet", delete=False)
-    tmp_path = tmp.name
-    tmp.close()
+    # An anonymous temp file is removed by the OS when it is closed, on success
+    # and on failure alike, so exported data never lingers on disk.
+    tmp = tempfile.TemporaryFile()
+
+    def _column(name, values):
+        # The type is fixed per column rather than inferred per batch: a column
+        # that is empty in the first batch and filled later would otherwise
+        # change type mid-file and abort the export.
+        cast = _PARQUET_NUMERIC.get(name)
+        if cast is None:
+            return pa.array([None if v is None else str(v) for v in values], pa.string())
+        numbers = []
+        for v in values:
+            try:
+                numbers.append(None if v is None else cast(v))
+            except (TypeError, ValueError):
+                numbers.append(None)  # SQLite lets text into numeric columns
+        return pa.array(numbers, pa.int64() if cast is int else pa.float64())
 
     conn = get_connection(LOGISTICS_DB)
-    writer = None
     try:
         where_sql, params = _shipments_full_where()
         cursor = conn.execute(_SHIPMENTS_FULL_SELECT.format(where_sql=where_sql), params)
         col_names = [d[0] for d in cursor.description]
 
-        while True:
-            chunk = cursor.fetchmany(_BATCH_SIZE)
-            if not chunk:
-                break
-            columns = {name: [row[i] for row in chunk] for i, name in enumerate(col_names)}
-            batch_table = pa.table(columns)
-            if writer is None:
-                writer = pq.ParquetWriter(tmp_path, batch_table.schema, compression="snappy")
-            writer.write_table(batch_table)
+        def _table(rows):
+            return pa.table({n: _column(n, [r[i] for r in rows]) for i, n in enumerate(col_names)})
 
-        if writer is None:
-            # Empty result set — still emit a valid file with the correct schema.
-            empty = pa.table({name: [] for name in col_names})
-            writer = pq.ParquetWriter(tmp_path, empty.schema, compression="snappy")
-            writer.write_table(empty)
+        # Writing the first batch even when it is empty keeps a no-result export
+        # a valid file with the full set of columns.
+        chunk = cursor.fetchmany(_BATCH_SIZE)
+        first = _table(chunk)
+        with pq.ParquetWriter(tmp, first.schema, compression="snappy") as writer:
+            writer.write_table(first)
+            while chunk := cursor.fetchmany(_BATCH_SIZE):
+                writer.write_table(_table(chunk))
+    except BaseException:
+        tmp.close()
+        raise
     finally:
-        if writer is not None:
-            writer.close()
         conn.close()
 
-    resp = send_file(
-        tmp_path,
+    size = tmp.tell()
+    tmp.seek(0)
+    resp = send_file(  # closes `tmp` once the response has been sent
+        tmp,
         mimetype="application/vnd.apache.parquet",
         as_attachment=True,
         download_name="shipments_full.parquet",
     )
 
-    # Delete the temp file once the response has been fully streamed, so the
-    # spooled Parquet files don't accumulate on disk across requests.
-    @resp.call_on_close
-    def _cleanup_tmp():
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
-
+    resp.content_length = size
     return resp
 
 

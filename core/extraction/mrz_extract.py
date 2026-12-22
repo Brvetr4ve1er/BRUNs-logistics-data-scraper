@@ -212,24 +212,28 @@ def _clean_name(s: str | None) -> Optional[str]:
     The MRZ pads names with `<` characters, which we replace with spaces. But
     Tesseract often misreads the filler as `K`, `X`, `G`, `C` etc., producing
     bogus middle-name tokens like `ABDELHAKIM K KK MEBARKIA` or
-    `AMMAR GGG KKK MELLAH`. We strip any token that's 1-4 characters long and
-    contains only those filler letters — real names won't match the pattern.
+    `AMMAR GGG KKK MELLAH`.
     """
     if not s:
         return None
     tokens = s.replace("<", " ").split()
-    # Drop only tokens that look like MRZ filler: 2-4 chars made ENTIRELY of the
-    # filler letters Tesseract confuses `<` with. Bounding the length to 2-4
-    # (per this function's contract) protects legitimate names — a single-char
-    # initial is kept, and a 5+ char token is assumed real. As a safety net we
-    # never strip every token: if the filter would empty the name, keep the
-    # originals so a real name made of these letters isn't destroyed.
-    _FILLER = set("KXGCE")
-    kept = [t for t in tokens if not (2 <= len(t) <= 4 and set(t) <= _FILLER)]
-    if not kept:
-        kept = tokens
-    cleaned = " ".join(kept).strip()
-    return cleaned or None
+
+    def is_filler(token: str) -> bool:
+        # A run of one repeated filler letter of any length (KK, GGG, KKKKKK),
+        # or a vowel-less mix of them (KXK). Tokens mixing in a vowel, such as
+        # CECE, can be real names and are kept.
+        if len(token) < 2:
+            return False
+        letters = set(token)
+        return letters <= set("KXGC") or letters == {"E"}
+
+    kept = [t for t in tokens if not is_filler(t)]
+    if len(kept) < len(tokens):
+        # A lone filler letter is only suspicious next to other filler;
+        # on its own it may be a genuine initial.
+        kept = [t for t in kept if t not in set("KXGC")]
+    # Never strip a name down to nothing.
+    return " ".join(kept or tokens).strip() or None
 
 
 def _build_canonical(raw: dict, rotation: int = 0) -> Optional[dict]:

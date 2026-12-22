@@ -1,5 +1,5 @@
 from .job import Job, JobStatus
-from ..extraction.llm_client import LLMClient
+from ..extraction.llm_client import LLMClient, _confidence
 from ..extraction.text_extractor import extract_text
 from ..extraction.chunker import chunk_pdf_text, merge_chunk_results
 from ..validation.engine import validate_extraction
@@ -66,7 +66,6 @@ class PipelineProcessor:
 
             if cached_data is not None:
                 job.log("Cache hit — bypassing LLM extraction.")
-                from core.extraction.llm_client import _confidence
                 extracted_data    = cached_data
                 full_text         = "Cached extraction"
                 doc_type_resolved = doc_type
@@ -93,7 +92,7 @@ class PipelineProcessor:
                     extracted_data    = merge_chunk_results(chunk_results)
                     full_text         = " ".join(c["text"] for c in chunks)
                     doc_type_resolved = doc_type
-                    confidence        = 0.95
+                    confidence        = _confidence(module, extracted_data)
                 else:
                     # Non-PDF: single-pass extraction
                     job.log("Running text extractor (single-pass)...")

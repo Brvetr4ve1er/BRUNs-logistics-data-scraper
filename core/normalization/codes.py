@@ -1,6 +1,6 @@
 import re
 
-ALLOWED_CONTAINER_SIZES = {"40 feet", "20 feet", "40 feet refrigerated", "20 feet refrigerated"}
+ALLOWED_CONTAINER_SIZES = {"40 feet", "20 feet", "40 feet refrigerated", "20 feet refrigerated", "40 feet HC"}
 
 def container_number(v: str) -> str:
     """Normalize container number."""

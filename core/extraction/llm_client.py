@@ -29,8 +29,20 @@ _CONFIDENCE_FIELDS = {
                   "dob", "nationality", "expiry_date"],
 }
 
+# Travel documents that have no number, nationality or expiry to find. Scoring
+# them on passport fields would cap a perfect birth certificate at 0.5.
+_TRAVEL_CONFIDENCE_FIELDS = {
+    "BIRTH_CERT":          ["full_name", "dob", "place_of_birth", "father_name", "mother_name"],
+    "MARRIAGE_CERT":       ["spouse_1_name", "spouse_2_name", "marriage_date"],
+    "BANK_STATEMENT":      ["account_holder_name", "bank_name", "statement_period_end"],
+    "COMMERCIAL_REGISTRY": ["registry_number", "company_name", "manager_name"],
+}
+
+# Prompt key -> older key for the same thing; either one counts.
+_FIELD_ALIASES = {"shipping_company": "carrier"}
+
 # Fields whose value must parse as a real date to count.
-_DATE_FIELDS = {"etd", "eta", "expiry_date", "dob"}
+_DATE_FIELDS = {"etd", "eta", "expiry_date", "dob", "marriage_date", "statement_period_end"}
 
 
 def _field_is_valid(field: str, value) -> bool:
@@ -67,12 +79,18 @@ def _strip_code_fences(s: str) -> str:
 
 def _confidence(module: str, data: dict) -> float:
     fields = _CONFIDENCE_FIELDS.get(module)
+    if module == "travel":
+        doc_type = str(data.get("document_type") or "").strip().upper()
+        fields = _TRAVEL_CONFIDENCE_FIELDS.get(doc_type, fields)
     if not fields:
         # Unknown module — fall back to "any non-empty field is good"
         fields = list(data.keys()) or [""]
     if not fields:
         return 0.0
-    filled = sum(1 for f in fields if _field_is_valid(f, data.get(f)))
+    filled = sum(
+        1 for f in fields
+        if _field_is_valid(f, data.get(f) or data.get(_FIELD_ALIASES.get(f, "")))
+    )
     return round(filled / len(fields), 3)
 
 

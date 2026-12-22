@@ -26,10 +26,80 @@ import os
 import sqlite3
 
 from core.normalization import name_normalize
+from core.normalization.dates import date_normalize
 from core.storage.db import get_connection
 
 
 # ─── Travel projection ─────────────────────────────────────────────────────────
+# Numbers that identify one person. Civil-status certificate numbers restart in
+# every commune and year, so they are deliberately not in this set.
+_PERSONAL_DOC_TYPES = {"PASSPORT", "ID_CARD", "VISA"}
+
+_MAX_CANDIDATES = 500
+
+
+def _travel_row_for_same_file(conn: sqlite3.Connection, doc_id: int):
+    """Existing documents_travel row for this document or an identical extraction.
+
+    Re-uploading a file creates a new `documents` row, so its id alone cannot
+    detect the duplicate; the cached extraction it was built from can.
+    """
+    return conn.execute(
+        """SELECT t.id, t.person_id
+           FROM documents_travel t
+           LEFT JOIN documents prev ON prev.id = t.original_doc_id
+           LEFT JOIN documents cur  ON cur.id  = ?
+           WHERE t.original_doc_id = ?
+              OR (cur.extracted_json IS NOT NULL
+                  AND prev.extracted_json = cur.extracted_json
+                  AND COALESCE(prev.raw_text, '') <> ''
+                  AND (prev.raw_text = cur.raw_text
+                       OR cur.raw_text = 'Cached extraction'))
+           ORDER BY t.id LIMIT 1""",
+        (doc_id, doc_id),
+    ).fetchone()
+
+
+def _person_from_known_document(conn: sqlite3.Connection, doc_id: int, doc_type: str,
+                                doc_number: str | None, dob: str | None) -> int | None:
+    """Person already linked to this exact file or personal document number."""
+    if doc_number and doc_type in _PERSONAL_DOC_TYPES:
+        row = conn.execute(
+            """SELECT t.person_id, p.dob
+               FROM documents_travel t JOIN persons p ON p.id = t.person_id
+               WHERE t.doc_type = ? AND t.doc_number = ?
+               ORDER BY t.id LIMIT 1""",
+            (doc_type, doc_number),
+        ).fetchone()
+        # A different birth date means one of the two numbers was misread.
+        if row and not (dob and row[1] and dob != row[1]):
+            return row[0]
+    row = _travel_row_for_same_file(conn, doc_id)
+    return row[1] if row else None
+
+
+def _candidate_persons(conn: sqlite3.Connection, normalized: str, dob: str | None) -> list:
+    """People worth scoring: same birth date, or any name part starting alike.
+
+    Matching every name part (not just the start of the full name) is what lets
+    "BENALI AMINE" find "AMINE BENALI". Same-birth-date rows come first so the
+    cap cannot push them out behind a common first name.
+    """
+    tokens = [t for t in normalized.replace("-", " ").split() if len(t) >= 2] or [normalized]
+    clauses, params = [], []
+    for token in tokens:
+        clauses.append("(' ' || REPLACE(normalized_name, '-', ' ')) LIKE ?")
+        params.append(f"% {token[:4]}%")
+    return conn.execute(
+        f"""SELECT id, full_name, normalized_name, dob, nationality
+            FROM persons
+            WHERE dob = ? OR {' OR '.join(clauses)}
+            ORDER BY (dob IS NOT NULL AND dob = ?) DESC, id
+            LIMIT {_MAX_CANDIDATES}""",
+        (dob, *params, dob),
+    ).fetchall()
+
+
 def _project_travel(conn: sqlite3.Connection, doc_id: int, d: dict) -> dict:
     """Project a travel-document extraction into persons + documents_travel.
 
@@ -64,7 +134,9 @@ def _project_travel(conn: sqlite3.Connection, doc_id: int, d: dict) -> dict:
             mrz_summary = {"error": f"{type(e).__name__}: {e}"}
 
     full_name = (d.get("full_name") or "").strip() or None
-    dob = (d.get("dob") or "").strip() or None
+    # ISO form, so the same birth date written two ways still compares equal.
+    raw_dob = str(d.get("dob") or "").strip() or None
+    dob = date_normalize(raw_dob) or raw_dob
     nationality = (d.get("nationality") or "").strip() or None
     gender = (d.get("gender") or d.get("sex") or "").strip() or None
     normalized = name_normalize(full_name)
@@ -83,25 +155,28 @@ def _project_travel(conn: sqlite3.Connection, doc_id: int, d: dict) -> dict:
     #
     # Falls back to legacy exact-match if the fuzzy engine raises for any
     # reason — the projection must never block a successful extraction.
-    person_id = None
     match_status = None
     match_score = None
     inserted_person = 0
 
-    if normalized:
+    doc_type = (d.get("document_type") or "UNKNOWN").strip().upper()
+    doc_number = d.get("document_number") or d.get("doc_number") or None
+
+    # Hard evidence beats name similarity: the same file, or the same passport /
+    # ID / visa number, belongs to the person already on record. Without this a
+    # re-upload that has no date of birth only ever scores REVIEW, and each
+    # upload would add another copy of the person.
+    person_id = _person_from_known_document(conn, doc_id, doc_type, doc_number, dob)
+    if person_id is not None:
+        match_status = "KNOWN_DOCUMENT"
+        match_score = 1.0
+
+    if normalized and person_id is None:
         try:
             from core.matching import resolve_identity
             from core.schemas.person import Person
 
-            # Pre-filter candidates by 4-char prefix to keep scoring O(1)
-            # against typical caseload sizes. Without this we'd score every
-            # row in `persons` for every upload.
-            prefix = normalized[:4] if len(normalized) >= 4 else normalized
-            cand_rows = conn.execute(
-                """SELECT id, full_name, normalized_name, dob, nationality
-                   FROM persons WHERE normalized_name LIKE ? LIMIT 100""",
-                (prefix + "%",),
-            ).fetchall()
+            cand_rows = _candidate_persons(conn, normalized, dob)
 
             candidates = []
             for r in cand_rows:
@@ -180,8 +255,6 @@ def _project_travel(conn: sqlite3.Connection, doc_id: int, d: dict) -> dict:
         inserted_person = 1
 
     # Insert the document_travel row.
-    doc_type = (d.get("document_type") or "UNKNOWN").strip().upper()
-    doc_number = d.get("document_number") or d.get("doc_number") or None
     expiry = d.get("expiry_date") or d.get("expiry") or None
     mrz1 = d.get("mrz_line_1") or ""
     mrz2 = d.get("mrz_line_2") or ""
@@ -199,10 +272,7 @@ def _project_travel(conn: sqlite3.Connection, doc_id: int, d: dict) -> dict:
             (person_id, doc_type, doc_number),
         ).fetchone()
     else:
-        existing = conn.execute(
-            "SELECT id FROM documents_travel WHERE original_doc_id = ?",
-            (doc_id,),
-        ).fetchone()
+        existing = _travel_row_for_same_file(conn, doc_id)
 
     inserted_doc = 0
     if existing is None:
