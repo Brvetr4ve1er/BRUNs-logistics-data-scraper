@@ -1,0 +1,33 @@
+{% extends "office/base.html" %}
+{% load static %}
+{% block title %}{{ document.get_doc_type_display }}{% endblock %}
+{% block head %}<script type="module" src="{% static 'field/review.js' %}"></script>{% endblock %}
+{% block width %}wide{% endblock %}
+{% block main %}
+<div class="checking" data-review>
+  <section class="viewer" aria-label="Photo" data-viewer>
+    <div class="viewer-bar" hidden>
+      <div class="group" role="group" aria-label="Page">
+        {% for p in pages %}<button type="button" data-page="{{ p.number }}">Page {{ p.number }}</button>{% endfor %}
+      </div>
+      <div class="group">
+        <button type="button" data-do="out" title="Alt and minus">Zoom out</button>
+        <button type="button" data-do="in" title="Alt and plus">Zoom in</button>
+        <button type="button" data-do="fit" title="Alt and 0">Fit</button>
+        <button type="button" data-do="turn" title="Alt and R">Rotate</button>
+      </div>
+    </div>
+    <div class="frame">
+      {% for p in pages %}
+      <figure class="sheet" data-page="{{ p.number }}">
+        {% if p.missing %}<p class="no-photo">The photo of page {{ p.number }} is missing from the hub's disk. Ask for a new photo, or restore it from a backup.</p>
+        {% else %}<img src="{% url 'office:photo' p.capture %}?pass={{ photo_pass|urlencode }}" alt="{{ document.get_doc_type_display }}, page {{ p.number }}">{% endif %}
+      </figure>
+      {% empty %}<p class="no-photo">No photo has arrived for this document yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+  {% include "office/_panel.html" %}
+</div>
+<p id="live" class="hidden-text" role="status"></p>
+{% endblock %}

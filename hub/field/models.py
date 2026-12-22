@@ -19,6 +19,13 @@ class User(AbstractUser):
 
     role = models.CharField(max_length=10, choices=Role, default=Role.FIELD)
 
+    def save(self, *args, **kwargs):
+        # The role is the only switch; Django's own flags follow it.
+        if self._state.adding and self.is_superuser:  # made with createsuperuser
+            self.role = self.Role.ADMIN
+        self.is_staff = self.is_superuser = self.role == self.Role.ADMIN
+        super().save(*args, **kwargs)
+
     @property
     def can_review(self) -> bool:
         return self.is_active and self.role in (self.Role.REVIEWER, self.Role.ADMIN)

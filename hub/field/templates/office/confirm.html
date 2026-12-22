@@ -1,0 +1,7 @@
+{% extends "office/base.html" %}
+{% block title %}{{ button }}{% endblock %}
+{% block main %}
+<h1>{{ title }}</h1>
+{% for line in lines %}<p>{{ line }}</p>{% endfor %}
+<form method="post" class="row">{% csrf_token %}<button class="danger">{{ button }}</button> <a href="{{ back }}">Cancel</a></form>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "office/base.html" %}
+{% block title %}Join two records{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{% url 'office:person' keep.pk %}">Back to <bdi>{{ keep.full_name }}</bdi></a></p>
+<h1>Are these the same person?</h1>
+<p>If you join them, one record stays with all documents of both, and the other is removed. This cannot be undone.</p>
+<form method="post">
+  {% csrf_token %}<input type="hidden" name="seen" value="{{ seen }}">
+  <div class="scroll">
+  <table class="compare">
+    <thead><tr><th></th><th>This record stays</th><th>This record is removed</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr{% if row.differs %} class="differs"{% endif %}><th scope="row">{{ row.label }}</th>
+      {% if row.differs %}
+        <td><label class="check-label"><input type="radio" name="{{ row.name }}" value="mine"{% if row.prefer == "mine" %} checked{% endif %}> <bdi>{{ row.mine }}</bdi></label></td>
+        <td><label class="check-label"><input type="radio" name="{{ row.name }}" value="theirs"{% if row.prefer == "theirs" %} checked{% endif %}> <bdi>{{ row.theirs }}</bdi></label></td>
+      {% else %}<td><bdi>{{ row.mine|default:"—" }}</bdi></td><td><bdi>{{ row.theirs|default:"—" }}</bdi></td>{% endif %}</tr>
+    {% endfor %}
+      <tr><th scope="row">Family</th><td>{{ keep.case.name|default:"—" }}</td><td>{{ extra.case.name|default:"—" }}</td></tr>
+      <tr><th scope="row">Role</th><td>{{ keep.get_role_display }}</td><td>{{ extra.get_role_display }}</td></tr>
+      <tr><th scope="row">Documents</th><td>{{ keep_count }}</td><td>{{ extra_count }}</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">Where they differ, choose the value to keep. The family and role of the record that stays are kept.</p>
+  <div class="row"><button class="danger">Join the two records</button> <a href="{% url 'office:merge' extra.pk keep.pk %}">Keep the other record instead</a> <a href="{% url 'office:person' keep.pk %}">Cancel</a></div>
+</form>
+{% endblock %}

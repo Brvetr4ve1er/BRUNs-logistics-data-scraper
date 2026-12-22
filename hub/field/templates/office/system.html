@@ -1,0 +1,29 @@
+{% extends "office/base.html" %}
+{% block title %}System{% endblock %}
+{% block main %}
+<h1>System</h1>
+{% if stalled %}<p class="notice error" role="alert">Photos are waiting since {{ oldest|date:"d/m/Y H:i" }}, but nothing is working on them. The worker has probably stopped: restart it, or restart the PC.</p>{% endif %}
+{% if disk_low %}<p class="notice error" role="alert">The disk is nearly full. Free some space soon, or new photos will be refused.</p>{% endif %}
+{% if broken %}<p class="notice error" role="alert">The access log does not add up from entry {{ broken }} on. Someone may have changed it. Compare it with a backup before doing anything else.</p>{% endif %}
+<dl class="stats">
+  <div><dt>Waiting to be opened or read</dt><dd>{{ queued }}</dd></div>
+  <div><dt>Being worked on</dt><dd>{{ running }}</dd></div>
+  <div><dt>Failed</dt><dd>{{ failed_count }}</dd></div>
+  <div><dt>Worker last finished something</dt><dd>{% if last_finished %}{{ last_finished|timesince }} ago{% else %}Never{% endif %}</dd><dd class="muted">{% if working %}Working now{% elif stalled %}Not answering{% elif queued %}Starting soon{% else %}Nothing to do{% endif %}</dd></div>
+  <div><dt>Free disk space</dt><dd>{{ disk.free|filesizeformat }}</dd><dd class="muted">of {{ disk.total|filesizeformat }}. Photos take {{ photos.size|default:0|filesizeformat }} ({{ photos.n }}).</dd></div>
+  <div><dt>Access log</dt><dd>{% if broken %}Broken{% else %}Intact{% endif %}</dd><dd class="muted">{% if last_entry %}{{ last_entry.pk }} entries{% endif %}</dd></div>
+</dl>
+{% if last_entry %}
+<p>Copy this each day to somewhere off this PC. It proves later that the log was not rewritten:<br><span class="mono wrap">{{ last_entry.pk }} {{ last_entry.hash }}</span></p>
+{% endif %}
+{% if user.is_staff %}<p><a href="{% url 'admin:field_user_changelist' %}">Accounts and passwords</a> &nbsp; <a href="{% url 'admin:field_auditentry_changelist' %}">Access log</a> &nbsp; <a href="{% url 'admin:field_job_changelist' %}">All jobs</a></p>{% else %}<p class="muted">Accounts and the access log need the “staff status” box ticked on your account.</p>{% endif %}
+{% if failed %}
+<h2>Failed jobs</h2>
+<div class="scroll"><table>
+  <thead><tr><th>What</th><th>When</th><th>Problem</th><th>Tries</th><th>Where to act</th></tr></thead>
+  <tbody>{% for job in failed %}
+    <tr><td>{{ job.what }}</td><td class="nowrap">{{ job.finished_at|date:"d/m/Y H:i" }}</td><td>{{ job.reason }}</td><td class="number">{{ job.attempts }}</td>
+      <td>{% if job.payload.document %}<a href="{% url 'office:document' job.payload.document %}">Document</a>{% elif job.payload.capture %}<a href="{% url 'office:unfiled' job.payload.capture %}">Photo</a>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endif %}
+{% endblock %}

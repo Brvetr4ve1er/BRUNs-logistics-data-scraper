@@ -1,0 +1,16 @@
+{% extends "field/base.html" %}
+{% block title %}Not allowed{% endblock %}
+{% block body %}
+<main class="narrow">
+  <h1>Your account cannot open this page</h1>
+  {% if request.user.role == "field" %}
+  <p>Your account is for taking photos with the phone app. Checking documents needs a reviewer account.</p>
+  {% else %}
+  <p>Only an administrator can do this.</p>
+  <p><a href="/">Back to the inbox</a></p>
+  {% endif %}
+  {% if request.user.is_authenticated %}
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Sign out</button></form>
+  {% endif %}
+</main>
+{% endblock %}

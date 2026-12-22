@@ -1,0 +1,48 @@
+{% extends "office/base.html" %}
+{% load static %}
+{% block title %}Photo without a document{% endblock %}
+{% block head %}<script type="module" src="{% static 'field/review.js' %}"></script>{% endblock %}
+{% block width %}wide{% endblock %}
+{% block main %}
+<div class="checking" data-review>
+  <section class="viewer" aria-label="Photo" data-viewer>
+    <div class="viewer-bar" hidden><div class="group"></div><div class="group">
+      <button type="button" data-do="out">Zoom out</button> <button type="button" data-do="in">Zoom in</button>
+      <button type="button" data-do="fit">Fit</button> <button type="button" data-do="turn">Rotate</button></div></div>
+    <div class="frame">
+      {% if opens %}<figure class="sheet" data-page="1"><img src="{% url 'office:photo' capture.pk %}?pass={{ photo_pass|urlencode }}" alt="The photo"></figure>
+      {% else %}<p class="no-photo">This photo cannot be opened.</p>{% endif %}
+    </div>
+  </section>
+  <section class="panel" aria-label="About this photo">
+    <header class="doc-head">
+      <p class="crumb"><a href="{% url 'office:inbox' %}">Inbox</a></p>
+      <h1>Photo without a document</h1>
+      <p class="notice error">{{ capture.error|default:"This photo is waiting to be opened." }}</p>
+    </header>
+    <dl class="values">
+      <div><dt>Sent by</dt><dd>{% if capture.device %}{{ capture.device.user.get_username }}, {{ capture.device.name }}{% else %}Unknown phone{% endif %}</dd></div>
+      <div><dt>Arrived</dt><dd>{{ capture.received_at|date:"d/m/Y H:i" }}</dd></div>
+      {% if details %}
+      <div><dt>Family on the phone</dt><dd><bdi>{{ details.case_note|default:"—" }}</bdi></dd></div>
+      <div><dt>Page</dt><dd>{{ details.page }} of {{ details.page_count }}</dd></div>
+      {% endif %}
+    </dl>
+    <section class="decision loose" aria-label="What to do">
+      {% if opens and capture.error %}
+      <p>If this photo is useful, file it as a document of its own. It is then read like any other.</p>
+      <form method="post" class="row">
+        {% csrf_token %}
+        <label for="doc_type">Type</label>
+        <select id="doc_type" name="doc_type">{% for value, label in types %}<option value="{{ value }}"{% if value == details.doc_type.value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button class="primary">File as a new document</button>
+      </form>
+      {% elif capture.error %}
+      <p>Ask {% if capture.device %}{{ capture.device.user.get_username }}{% else %}the person with the phone{% endif %} to take the photo again. If the hub had a passing problem, such as a full disk, try once more.</p>
+      <form method="post">{% csrf_token %}<button>Try to open it again</button></form>
+      {% endif %}
+      {% if user.is_hub_admin %}<p><a class="danger-link" href="{% url 'office:delete-unfiled' capture.pk %}">Delete this photo</a></p>{% endif %}
+    </section>
+  </section>
+</div>
+{% endblock %}

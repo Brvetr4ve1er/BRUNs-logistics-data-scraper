@@ -1,0 +1,31 @@
+{% extends "office/base.html" %}
+{% block title %}People{% endblock %}
+{% block main %}
+<div class="head"><h1>People</h1></div>
+<form method="get" class="filter" role="search">
+  <label for="q">Name or number</label>
+  <input id="q" type="search" name="q" value="{{ q }}" dir="auto">
+  <button>Search</button>
+  {% if q %}<a href="{% url 'office:people' %}">Clear</a>{% endif %}
+</form>
+{% if rows %}
+<div class="scroll">
+<table>
+  <thead><tr><th>Name</th><th>Arabic</th><th>Born</th><th>Family</th><th>Role</th><th>Approved documents</th></tr></thead>
+  <tbody>
+  {% for member in members %}
+    <tr>
+      <td class="main-cell"><a class="stretch" href="{% url 'office:person' member.person.pk %}"><bdi>{{ member.person.full_name }}</bdi></a></td>
+      <td><bdi lang="ar">{{ member.person.full_name_ar }}</bdi></td>
+      <td class="nowrap">{{ member.person.dob|date:"d/m/Y" }}</td>
+      <td>{% if member.person.case %}<bdi>{{ member.person.case.name }}</bdi>{% endif %}</td>
+      <td class="nowrap">{{ member.person.get_role_display }}</td>
+      <td>{{ member.approved|join:", " }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "office/_pages.html" %}
+{% else %}<p class="empty">{% if q %}No one matches.{% else %}No one yet. People are added when a document is approved.{% endif %}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "office/base.html" %}
+{% load static %}
+{% block title %}Add a phone{% endblock %}
+{% block head %}{% if code %}<script type="module" src="{% static 'field/countdown.js' %}"></script>{% endif %}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{% url 'office:phones' %}">Phones</a></p>
+{% if code %}
+<h1>Add a phone for {{ owner.get_username }}</h1>
+<div class="enrol">
+  <img src="{{ qr }}" alt="QR code that opens the phone app with this code" width="300" height="300">
+  <div>
+    <ol>
+      <li>Connect the phone to the office Wi-Fi.</li>
+      <li>Point its camera at the picture and open the link.</li>
+      <li>Follow the steps on the phone.</li>
+    </ol>
+    <p>Without a camera: open <strong class="mono">{{ address }}</strong> and type</p>
+    <p class="code mono">{{ code }}</p>
+    <p data-expires="{{ expires|date:'U' }}">Works once, until <time datetime="{{ expires|date:'c' }}">{{ expires|date:"H:i" }}</time>. <strong data-left></strong></p>
+    <p class="muted">If you typed the code, check “Clé du bureau” on the phone's page “Ce téléphone”. It must be <span class="mono">{{ key_id }}</span>.</p>
+    <p class="muted">This code is shown only once. Do not send it in a message.</p>
+  </div>
+</div>
+<p><a href="{% url 'office:phones' %}">Done</a></p>
+{% else %}
+<h1>Add a phone</h1>
+<p>The person must stand here with the phone. The code works once and for ten minutes.</p>
+<form method="post" class="filter">
+  {% csrf_token %}
+  <label for="user">Who will use it</label>
+  <select id="user" name="user" required>{% for person in people %}<option value="{{ person.pk }}"{% if person.pk|stringformat:"d" == chosen %} selected{% endif %}>{{ person.get_username }}{% if person.get_full_name %} ({{ person.get_full_name }}){% endif %}</option>{% endfor %}</select>
+  <button class="primary">Show the code</button>
+</form>
+{% if user.is_staff %}<p class="muted">Not in the list? <a href="{% url 'admin:field_user_add' %}">Create an account</a> first.</p>{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "office/base.html" %}
+{% block title %}Family{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{% url 'office:cases' %}">Families</a></p>
+<div class="head">
+  <h1>Family <bdi>{{ case.name }}</bdi> <span class="tag {{ case.status }}">{{ case.get_status_display }}</span></h1>
+  <p class="big-count">{% if checklist.total %}<strong>{{ checklist.done }}</strong> of {{ checklist.total }} required documents{% endif %}</p>
+</div>
+{% if slipped %}<p class="notice error">This family is marked “{{ case.get_status_display|lower }}”, but a required document is missing now.</p>{% endif %}
+<div class="bar">
+  <form method="post" action="{% url 'office:case-status' case.pk %}" class="row">
+    {% csrf_token %}<input type="hidden" name="seen" value="{{ case.status }}">
+    <span class="muted">Move to</span>
+    {% for value, label, blocked in steps %}<button name="status" value="{{ value }}"{% if blocked %} disabled{% endif %}>{{ label }}</button>{% endfor %}
+    {% if not checklist.complete %}<span class="muted">{% if checklist.members %}“Ready” and “Submitted” open when nothing is missing.{% else %}Add people first.{% endif %}</span>{% endif %}
+  </form>
+  {% if user.is_hub_admin %}<a href="{% url 'office:export' %}?case={{ case.pk }}">Export</a>{% endif %}
+</div>
+
+<section aria-labelledby="people">
+  <h2 id="people">People and papers</h2>
+  {% if checklist.members %}
+  <div class="scroll">
+  <table class="members">
+    <thead><tr><th>Person</th><th>Role</th><th>Required</th><th>Also approved</th><th><span class="hidden-text">Remove</span></th></tr></thead>
+    <tbody>
+    {% for member in checklist.members %}
+      <tr>
+        <td><a href="{% url 'office:person' member.person.pk %}"><bdi>{{ member.person.full_name }}</bdi></a>{% if member.person.full_name_ar %}<br><bdi lang="ar">{{ member.person.full_name_ar }}</bdi>{% endif %}{% if member.person.dob %}<br><span class="muted">born {{ member.person.dob|date:"d/m/Y" }}</span>{% endif %}</td>
+        <td><form method="post" action="{% url 'office:case-person' case.pk member.person.pk %}" class="row tight">{% csrf_token %}<label class="hidden-text" for="r-{{ member.person.pk }}">Role of {{ member.person.full_name }}</label><select id="r-{{ member.person.pk }}" name="role">{% for value, label in roles %}<option value="{{ value }}"{% if value == member.person.role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="quiet">Set</button></form></td>
+        <td><ul class="papers">{% for item in member.required %}<li class="{% if item.document %}have{% else %}lacks{% endif %}">{% if item.document %}<a href="{% url 'office:document' item.document.pk %}">{{ item.label }}</a>{% if item.note %} <span class="tag bad">{{ item.note }}</span>{% endif %}{% else %}{{ item.label }} <strong>missing</strong>{% endif %}</li>{% endfor %}</ul></td>
+        <td>{% if member.others %}<ul class="papers">{% for item in member.others %}<li class="have"><a href="{% url 'office:document' item.document.pk %}">{{ item.label }}</a>{% if item.note %} <span class="tag bad">{{ item.note }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}</td>
+        <td><form method="post" action="{% url 'office:case-person' case.pk member.person.pk %}">{% csrf_token %}<button class="quiet" name="action" value="remove">Take out<span class="hidden-text"> {{ member.person.full_name }}</span></button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="empty">Nobody yet. Add people below, or approve a document for someone new in this family.</p>{% endif %}
+</section>
+
+<div class="columns">
+<section aria-labelledby="add" class="card">
+  <h2 id="add">Add someone</h2>
+  <form method="get" class="filter">
+    <label for="q">Already known</label><input id="q" type="search" name="q" value="{{ q }}" dir="auto" placeholder="Name or number"><button>Search</button>
+  </form>
+  {% if q %}<ul class="plain">
+    {% for person in results %}
+    <li><form method="post" action="{% url 'office:add-person' case.pk %}" class="row">{% csrf_token %}<input type="hidden" name="person" value="{{ person.pk }}">
+      <span><a href="{% url 'office:person' person.pk %}"><bdi>{{ person.full_name }}</bdi></a> <span class="muted">{% if person.dob %}born {{ person.dob|date:"d/m/Y" }}{% endif %}{% if person.case %}, now in family <bdi>{{ person.case.name }}</bdi>{% endif %}</span></span>
+      <label class="hidden-text" for="a-{{ person.pk }}">Role</label><select id="a-{{ person.pk }}" name="role">{% for value, label in roles %}<option value="{{ value }}"{% if value == person.role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <button>{% if person.case %}Move here{% else %}Add{% endif %}</button></form></li>
+    {% empty %}<li class="muted">No one found.</li>{% endfor %}
+  </ul>{% endif %}
+  <form method="post" action="{% url 'office:add-person' case.pk %}" class="filter">
+    {% csrf_token %}<label for="full_name">New person</label><input id="full_name" name="full_name" maxlength="200" required autocomplete="off" placeholder="Name as on the passport">
+    <label class="hidden-text" for="new-role">Role</label><select id="new-role" name="role" required><option value="">Role…</option>{% for value, label in roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select><button>Add</button>
+  </form>
+</section>
+<section aria-labelledby="coming">
+  <h2 id="coming">On its way</h2>
+  {% if coming %}
+  <table><thead><tr><th>Document</th><th>Name</th><th>Status</th></tr></thead><tbody>
+    {% for document in coming %}<tr><td class="main-cell"><a class="stretch" href="{% url 'office:document' document.pk %}">{{ document.get_doc_type_display }}</a></td><td><bdi>{{ document.name }}</bdi></td><td>{% include "office/_status.html" %}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="empty">No unapproved documents carry this family name.</p>{% endif %}
+</section>
+</div>
+
+<details class="more">
+  <summary>Rename or delete</summary>
+  <form method="post" class="filter">{% csrf_token %}<input type="hidden" name="seen" value="{{ case.name }}"><label for="name">Family name</label><input id="name" name="name" value="{{ case.name }}" maxlength="120" required dir="auto" autocomplete="off"><button>Rename</button></form>
+  {% if user.is_hub_admin %}<p><a class="danger-link" href="{% url 'office:delete-case' case.pk %}">Delete this family with all people and documents</a></p>{% endif %}
+</details>
+{% endblock %}

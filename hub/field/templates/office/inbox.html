@@ -1,0 +1,64 @@
+{% extends "office/base.html" %}
+{% block title %}Inbox{% endblock %}
+{% block main %}
+<div class="head">
+  <h1>Inbox</h1>
+  {% if to_check %}<a class="button primary" href="{% url 'office:next' %}">Check the next document</a>{% endif %}
+</div>
+
+{% if unfiled %}
+<section class="notice error" aria-labelledby="unfiled">
+  <h2 id="unfiled">{{ unfiled|length }} photo{{ unfiled|length|pluralize }} could not be filed</h2>
+  <ul class="plain">
+    {% for capture in unfiled %}
+    <li><a href="{% url 'office:unfiled' capture.pk %}">{{ capture.error }}</a>
+      <span class="muted">{% if capture.device %}Sent by {{ capture.device.user.get_username }}, {% endif %}{{ capture.received_at|date:"d/m/Y H:i" }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if opening %}<p class="notice">{{ opening }} photo{{ opening|pluralize }} arrived and {{ opening|pluralize:"is,are" }} waiting to be opened.</p>{% endif %}
+
+<nav class="tabs" aria-label="Filter by status">
+  {% for value, label, count in filters %}
+  <a href="{% querystring status=value page=None %}"{% if value == status %} aria-current="true"{% endif %}>{{ label }} <span class="count">{{ count }}</span></a>
+  {% endfor %}
+</nav>
+<form method="get" class="filter" role="search">
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  <label for="q">Name or number</label>
+  <input id="q" type="search" name="q" value="{{ q }}" dir="auto">
+  <label for="type">Type</label>
+  <select id="type" name="type"><option value="">All types</option>{% for value, label in types %}<option value="{{ value }}"{% if value == type %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button>Search</button>
+  {% if q or type %}<a href="{% querystring q=None type=None page=None %}">Clear</a>{% endif %}
+</form>
+
+{% if rows %}
+<div class="scroll">
+<table>
+  <thead><tr><th>Name on the document</th><th>Type</th><th>Status</th><th>To check</th><th>Family (from the phone)</th><th>Pages</th><th>Sent by</th><th>Taken</th></tr></thead>
+  <tbody>
+  {% for document in rows %}
+    <tr>
+      <td class="main-cell"><a class="stretch" href="{% url 'office:document' document.pk %}"><bdi>{{ document.name|default:"Unnamed" }}</bdi></a>
+        {% for who in document.viewers %}<span class="tag viewing">{{ who }} has it open</span>{% endfor %}</td>
+      <td class="nowrap">{{ document.get_doc_type_display }}</td>
+      <td>{% include "office/_status.html" %}</td>
+      <td class="number">{% if document.status in EDITABLE %}{{ document.left }}{% endif %}</td>
+      <td><bdi>{% if document.case %}{{ document.case.name }}{% else %}{{ document.case_note }}{% endif %}</bdi></td>
+      <td class="number">{% if document.received < document.page_count %}<strong>{{ document.received }} of {{ document.page_count }}</strong>{% else %}{{ document.received }}{% endif %}</td>
+      <td>{{ document.captured_by.get_username|default:"" }}</td>
+      <td class="nowrap">{{ document.captured_at|default:document.created_at|date:"d/m/Y H:i" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "office/_pages.html" %}
+{% elif q or type or status %}
+<p class="empty">Nothing matches. <a href="{% url 'office:inbox' %}">Show everything that needs work</a></p>
+{% else %}
+<p class="empty">Nothing to do. New photos appear here after a phone sends them.</p>
+{% endif %}
+{% endblock %}

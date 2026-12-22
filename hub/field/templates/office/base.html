@@ -1,0 +1,22 @@
+{% extends "field/base.html" %}
+{% block body %}
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <nav aria-label="Main">
+    <a href="{% url 'office:inbox' %}"{% if section == "inbox" %} aria-current="page"{% endif %}>Inbox</a>
+    <a href="{% url 'office:cases' %}"{% if section == "cases" %} aria-current="page"{% endif %}>Families</a>
+    <a href="{% url 'office:people' %}"{% if section == "people" %} aria-current="page"{% endif %}>People</a>
+    {% if user.is_hub_admin %}
+    <span class="divider" aria-hidden="true"></span>
+    <a href="{% url 'office:phones' %}"{% if section == "phones" %} aria-current="page"{% endif %}>Phones</a>
+    <a href="{% url 'office:export' %}"{% if section == "export" %} aria-current="page"{% endif %}>Export</a>
+    <a href="{% url 'office:system' %}"{% if section == "system" %} aria-current="page"{% endif %}>System</a>
+    {% endif %}
+  </nav>
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<span class="who">{{ user.get_username }}</span> <button class="quiet">Sign out</button></form>
+</header>
+<main id="main" class="{% block width %}page{% endblock %}">
+  {% for message in messages %}<p class="notice {{ message.level_tag }}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
+  {% block main %}{% endblock %}
+</main>
+{% endblock %}

@@ -1,0 +1,23 @@
+<form method="post" class="card candidate">
+  {% csrf_token %}<input type="hidden" name="seen" value="{{ seen }}">
+  <input type="hidden" name="person" value="{{ option.person.pk }}"><input type="hidden" name="person_seen" value="{{ option.seen }}">
+  <div class="candidate-head">
+    <div>
+      <h3><bdi>{{ option.person.full_name }}</bdi>{% if option.person.full_name_ar %} <bdi lang="ar">{{ option.person.full_name_ar }}</bdi>{% endif %}</h3>
+      <p class="muted">{{ option.person.get_role_display }}{% if option.person.dob %}, born {{ option.person.dob|date:"d/m/Y" }}{% endif %}{% if option.person.case %}, family <bdi>{{ option.person.case.name }}</bdi>{% if option.person.case.status == "closed" %} (closed){% endif %}{% endif %}</p>
+    </div>
+    <button{% if forloop.first and option.likely and not option.warnings and not q %} class="primary"{% endif %}>Approve for this person</button>
+  </div>
+  <p class="reasons">{% for reason in option.reasons %}<span class="tag good">{{ reason }}</span> {% endfor %}{% for warning in option.warnings %}<span class="tag bad">{{ warning }}</span> {% endfor %}</p>
+  {% if option.differences %}
+  {% if not option.likely %}<details><summary>{{ option.differences|length }} detail{{ option.differences|length|pluralize }} on file differ{{ option.differences|length|pluralize:"s," }} from this document</summary>{% endif %}
+  <table class="compare">
+    <thead><tr><th>Different</th><th>On file</th><th>On this document</th><th>Change the file?</th></tr></thead>
+    <tbody>{% for d in option.differences %}
+    <tr><th scope="row">{{ d.label }}</th><td><bdi>{{ d.on_file }}</bdi></td><td><bdi>{{ d.here }}</bdi></td>
+      <td><label class="check-label"><input type="checkbox" name="replace" value="{{ d.field }}"{% if d.prefer_here %} checked{% endif %}> {% if d.prefer_here %}Use the passport spelling{% else %}Use this document{% endif %}</label></td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% if not option.likely %}</details>{% endif %}
+  {% endif %}
+</form>

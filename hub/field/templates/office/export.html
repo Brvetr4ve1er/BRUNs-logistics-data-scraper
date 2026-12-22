@@ -1,0 +1,24 @@
+{% extends "office/base.html" %}
+{% block title %}Export{% endblock %}
+{% block main %}
+<h1>Export to Excel</h1>
+<p>One line per person, with values from approved documents. The file is not protected: keep it on this PC and delete it when you are done. Every export is logged.</p>
+<form method="post" class="card stack narrow-form">
+  {% csrf_token %}
+  <label for="case">People</label>
+  <select id="case" name="case">
+    <option value="">Everyone with an approved document ({{ everyone }})</option>
+    {% for c in cases %}<option value="{{ c.pk }}"{% if c.pk == case.pk %} selected{% endif %}>Family {{ c.name }}</option>{% endfor %}
+  </select>
+  <fieldset>
+    <legend>Excel on this PC is in</legend>
+    <label class="check-label"><input type="radio" name="separator" value="semicolon" checked> French</label>
+    <label class="check-label"><input type="radio" name="separator" value="comma"> English</label>
+    <p class="muted">If everything lands in one column, choose the other one.</p>
+  </fieldset>
+  <div class="row"><button class="primary">Download the file</button></div>
+</form>
+<h2>What is in it</h2>
+<p>{{ headings|join:", " }}.</p>
+<p class="muted">Dates are written YYYY-MM-DD. An apostrophe in front of a value (as in ’0123) stops Excel from changing long numbers, dropping zeros or running it as a formula.</p>
+{% endblock %}

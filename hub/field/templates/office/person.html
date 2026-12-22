@@ -1,0 +1,54 @@
+{% extends "office/base.html" %}
+{% block title %}Person{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{% url 'office:people' %}">People</a>{% if person.case %} <a href="{% url 'office:case' person.case_id %}">Family <bdi>{{ person.case.name }}</bdi></a>{% endif %}</p>
+<h1><bdi>{{ person.full_name }}</bdi></h1>
+<div class="columns">
+<section aria-labelledby="details" class="card">
+  <h2 id="details">Details</h2>
+  {% for name, error in errors.items %}{% if not name %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}{% endfor %}
+  <form method="post" class="stack">
+    {% csrf_token %}<input type="hidden" name="seen" value="{{ seen }}">
+    {% for name, label, value, error in form %}
+    <label for="p-{{ name }}">{{ label }}{% if name == "full_name" %}, spelled as on the passport{% elif name == "dob" %}, DD/MM/YYYY{% elif name == "nationality" %}, three-letter code{% endif %}</label>
+    <input id="p-{{ name }}" name="{{ name }}" value="{{ value }}" maxlength="200" autocomplete="off"{% if name == "full_name_ar" %} dir="rtl"{% endif %}{% if error %} aria-invalid="true" aria-describedby="e-{{ name }}"{% endif %}>
+    {% if error %}<p id="e-{{ name }}" class="error-text">{{ error }}</p>{% endif %}
+    {% endfor %}
+    <div class="row"><button class="primary">Save</button></div>
+  </form>
+</section>
+<div>
+<section aria-labelledby="documents">
+  <h2 id="documents">Documents</h2>
+  {% if documents %}
+  <table>
+    <thead><tr><th>Type</th><th>Status</th><th>Taken</th></tr></thead>
+    <tbody>{% for document in documents %}<tr><td class="main-cell"><a class="stretch" href="{% url 'office:document' document.pk %}">{{ document.get_doc_type_display }}</a></td><td>{% include "office/_status.html" %}</td><td class="nowrap">{{ document.captured_at|default:document.created_at|date:"d/m/Y" }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="empty">None yet.</p>{% endif %}
+</section>
+{% if disagreeing %}
+<section aria-labelledby="differences">
+  <h2 id="differences">Documents that say something else</h2>
+  <table>
+    <thead><tr><th>Document</th><th>Field</th><th>On file</th><th>On the document</th></tr></thead>
+    <tbody>{% for document, differs in disagreeing %}{% for d in differs %}<tr><td><a href="{% url 'office:document' document.pk %}">{{ document.get_doc_type_display }}</a></td><td>{{ d.label }}</td><td><bdi>{{ d.on_file }}</bdi></td><td><bdi>{{ d.here }}</bdi></td></tr>{% endfor %}{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% if similar %}
+<section aria-labelledby="similar">
+  <h2 id="similar">May be the same person</h2>
+  <ul class="plain">{% for option in similar %}
+    <li class="similar"><a href="{% url 'office:person' option.person.pk %}"><bdi>{{ option.person.full_name }}</bdi></a>
+      <span class="muted">{% if option.person.dob %}born {{ option.person.dob|date:"d/m/Y" }}{% endif %}{% if option.person.case %} family <bdi>{{ option.person.case.name }}</bdi>{% endif %}</span>
+      <span>{% for reason in option.reasons %}<span class="tag good">{{ reason }}</span> {% endfor %}{% for warning in option.warnings %}<span class="tag bad">{{ warning }}</span> {% endfor %}</span>
+      {% if user.is_hub_admin %}<a href="{% url 'office:merge' person.pk option.person.pk %}">Compare and join</a>{% endif %}</li>{% endfor %}
+  </ul>
+  {% if not user.is_hub_admin %}<p class="muted">Only an admin can join two records.</p>{% endif %}
+</section>
+{% endif %}
+{% if user.is_hub_admin %}<p><a class="danger-link" href="{% url 'office:delete-person' person.pk %}">Delete this person and their documents</a></p>{% endif %}
+</div>
+</div>
+{% endblock %}

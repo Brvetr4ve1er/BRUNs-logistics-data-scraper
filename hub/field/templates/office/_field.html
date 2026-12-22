@@ -1,0 +1,11 @@
+<li id="f-{{ row.name }}" class="field {{ row.state }}"{% if row.box %} data-box="{{ row.box }}" data-page="{{ row.page|default:1 }}"{% endif %}>
+  <form method="post" action="{% url 'office:field' document.pk row.name %}" novalidate>
+    {% csrf_token %}<input type="hidden" name="seen" value="{{ row.seen }}">
+    <label for="i-{{ row.name }}">{{ row.label }}{% if not row.required %} <span class="optional">optional</span>{% endif %}</label>
+    <div class="entry">
+      <input id="i-{{ row.name }}" name="value" value="{{ row.value }}" dir="{{ row.direction }}" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="w-{{ row.name }}"{% if row.error %} aria-invalid="true"{% endif %}{% if row.name == focus %} autofocus{% endif %}>
+      <button{% if row.state == "done" or row.state == "proven" %} class="quiet"{% endif %}>{% if row.state == "done" %}Save{% else %}Confirm{% endif %}</button>
+    </div>
+    <p id="w-{{ row.name }}" class="why">{% if row.error %}<strong class="error-text">{{ row.error }}</strong> {% endif %}<span class="badge">{{ row.badge }}</span> <bdi>{{ row.why }}</bdi> <span class="unsaved">Not saved yet. Press Enter.</span></p>
+  </form>
+</li>

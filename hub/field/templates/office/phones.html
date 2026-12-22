@@ -1,0 +1,25 @@
+{% extends "office/base.html" %}
+{% block title %}Phones{% endblock %}
+{% block main %}
+<div class="head"><h1>Phones</h1><a class="button primary" href="{% url 'office:new-code' %}">Add a phone</a></div>
+<p class="muted">Each phone has its own key. Shut out a phone as soon as it is lost or its owner leaves.{% if user.is_staff %} Accounts are managed on the <a href="{% url 'admin:field_user_changelist' %}">accounts page</a>.{% endif %}</p>
+{% if active %}
+<div class="scroll">
+<table>
+  <thead><tr><th>Phone</th><th>Used by</th><th>Last seen</th><th>Added</th><th>Photos sent</th><th><span class="hidden-text">Action</span></th></tr></thead>
+  <tbody>{% for device in active %}
+    <tr><td><bdi>{{ device.name }}</bdi></td><td>{{ device.user.get_username }}{% if not device.user.is_active %} <span class="tag bad">account switched off</span>{% endif %}</td>
+      <td class="nowrap">{% if device.last_seen_at %}{{ device.last_seen_at|timesince }} ago{% else %}Never{% endif %}</td><td class="nowrap">{{ device.created_at|date:"d/m/Y" }}</td><td class="number">{{ device.photos }}</td>
+      <td class="nowrap"><a class="danger-link" href="{% url 'office:revoke' device.pk %}">Shut out<span class="hidden-text"> {{ device.name }}</span></a></td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="empty">No phone can send photos yet.</p>{% endif %}
+{% if revoked %}
+<h2>Shut out</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Phone</th><th>Used by</th><th>Shut out on</th><th>Photos sent</th></tr></thead>
+  <tbody>{% for device in revoked %}<tr class="muted"><td><bdi>{{ device.name }}</bdi></td><td>{{ device.user.get_username }}</td><td>{{ device.revoked_at|date:"d/m/Y H:i" }}</td><td class="number">{{ device.photos }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

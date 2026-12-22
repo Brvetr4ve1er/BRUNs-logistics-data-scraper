@@ -1,0 +1,52 @@
+{% extends "office/base.html" %}
+{% block title %}Whose document is this?{% endblock %}
+{% block main %}
+<p class="crumb"><a href="{% url 'office:document' document.pk %}">Back to the document</a></p>
+<h1>Whose {{ kind }} is this?</h1>
+<p class="facts">{% if name %}<strong><bdi>{{ name }}</bdi></strong>{% endif %}
+  {% for label, value in facts %}{% if label != "Name" or not name %}<span><span class="muted">{{ label }}</span> <bdi>{{ value }}</bdi></span>{% endif %}{% endfor %}
+  {% if document.case_note %}<span><span class="muted">Family on the phone</span> <bdi>{{ document.case_note }}</bdi></span>{% endif %}</p>
+{% if problem %}<p class="notice error" role="alert">{{ problem }}</p>{% endif %}
+
+<div class="columns">
+<section aria-labelledby="known">
+  <h2 id="known"{% if options or family %} tabindex="-1" autofocus{% endif %}>{% if q %}People found for “{{ q }}”{% elif options %}Someone the hub already knows{% elif name %}No one with this name is known yet{% else %}No name on this document{% endif %}</h2>
+  {% for option in options %}{% include "office/_candidate.html" %}{% endfor %}
+  {% if q and not options %}<p class="empty">No one found.</p>{% endif %}
+  {% if family %}
+  <h2>{% if options %}Others in this family{% else %}People in this family{% endif %}</h2>
+  {% for option in family %}{% include "office/_candidate.html" %}{% endfor %}
+  {% endif %}
+  <form method="get" class="filter">
+    <input type="hidden" name="seen" value="{{ seen }}">
+    <label for="q">Look for someone else</label>
+    <input id="q" type="search" name="q" value="{{ q }}" dir="auto" placeholder="Name or number">
+    <button>Search</button>
+    {% if q %}<a href="{% querystring q=None seen=seen %}">Show the suggestions again</a>{% endif %}
+  </form>
+</section>
+
+<section aria-labelledby="new" class="card">
+  <h2 id="new">Someone new</h2>
+  <form method="post" class="stack">
+    {% csrf_token %}<input type="hidden" name="seen" value="{{ seen }}"><input type="hidden" name="shown" value="{{ shown }}">
+    <label for="full_name">Name, spelled as on the passport</label>
+    <input id="full_name" name="full_name" value="{{ new.full_name }}" maxlength="200" required autocomplete="off">
+    <label for="full_name_ar">Name in Arabic <span class="optional">optional</span></label>
+    <input id="full_name_ar" name="full_name_ar" value="{{ new.full_name_ar }}" maxlength="200" dir="rtl" autocomplete="off">
+    <label for="role">Place in the family</label>
+    <select id="role" name="role" required{% if not options and not family and not problem %} autofocus{% endif %}><option value="">Choose…</option>{% for value, label in roles %}<option value="{{ value }}"{% if value == new.role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <label for="case">Family</label>
+    <select id="case" name="case">
+      {% for case in families %}<option value="{{ case.pk }}"{% if case.pk|stringformat:"d" == new.case %} selected{% endif %}>{{ case.name }} (typed on the phone)</option>{% endfor %}
+      <option value="new"{% if new.case == "new" %} selected{% endif %}>A new family, named below</option>
+      <option value=""{% if not new.case %} selected{% endif %}>No family yet</option>
+      {% for case in other_families %}<option value="{{ case.pk }}"{% if case.pk|stringformat:"d" == new.case %} selected{% endif %}>{{ case.name }}</option>{% endfor %}
+    </select>
+    <label for="case_name">Name for a new family</label>
+    <input id="case_name" name="case_name" value="{{ new.case_name }}" maxlength="120" dir="auto" autocomplete="off">
+    <div class="row"><button{% if not options and name or not options and not family %} class="primary"{% endif %}>Approve and add this person</button></div>
+  </form>
+</section>
+</div>
+{% endblock %}

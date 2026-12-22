@@ -23,4 +23,3 @@ class Command(BaseCommand):
         if not User.objects.filter(role=User.Role.ADMIN).exists():
             self.stdout.write("Create the first admin (the password needs at least 15 characters):")
             call_command("createsuperuser")
-            User.objects.filter(is_superuser=True).update(role=User.Role.ADMIN)

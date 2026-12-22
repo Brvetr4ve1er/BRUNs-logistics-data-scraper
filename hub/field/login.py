@@ -4,7 +4,7 @@ from functools import wraps
 
 from django import forms
 from django.contrib.auth import views as auth
-from django.http import HttpResponseForbidden
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -48,7 +48,7 @@ def role_required(check: str, *, recent_password: bool = False):
         @wraps(view)
         def wrapped(request, *args, **kwargs):
             if not getattr(request.user, check, False):
-                return HttpResponseForbidden("Your account is not allowed to do this.")
+                raise PermissionDenied
             if recent_password and time.time() - request.session.get("password_at", 0) > RECENT_PASSWORD_SECONDS:
                 back = request.get_full_path() if request.method == "GET" else request.headers.get("Referer", "/")
                 return redirect(f"/confirm-password/?{_next(back)}")

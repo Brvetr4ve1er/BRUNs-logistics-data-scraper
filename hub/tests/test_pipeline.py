@@ -48,6 +48,23 @@ def test_document_waits_for_all_its_pages(phone, jpeg, reader):
     assert Document.objects.get().status == "review"
 
 
+def test_a_page_that_comes_after_the_decision_is_not_slipped_in(phone, jpeg, reader):
+    doc = str(uuid.uuid7())
+    phone.put(*phone.seal(jpeg, document_id=doc))
+    drain()
+    Document.objects.update(status="approved")
+    phone.put(*phone.seal(jpeg, document_id=doc, page=2, page_count=2))
+    drain()
+    assert Document.objects.get().pages.count() == 1
+    assert "already decided" in Capture.objects.get(document=None).error
+
+
+def test_reading_never_changes_the_type_a_person_chose(phone, jpeg, reader):
+    phone.put(*phone.seal(jpeg, doc_type="ID_CARD"))
+    drain()  # the reader claims it is a passport
+    assert Document.objects.get().doc_type == "ID_CARD"
+
+
 def test_mismatched_details_are_kept_but_not_filed(phone, jpeg):
     """A sealed photo cannot be passed off under another upload's id."""
     _, sealed = phone.seal(jpeg)

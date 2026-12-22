@@ -1,0 +1,36 @@
+{% extends "office/base.html" %}
+{% block title %}Families{% endblock %}
+{% block main %}
+<div class="head"><h1>Families</h1>
+  <form method="post" class="row">{% csrf_token %}<label for="name">New family</label><input id="name" name="name" value="{{ typed }}" maxlength="120" required dir="auto" autocomplete="off"><button>Create</button></form>
+</div>
+{% if problem %}<p class="notice error" role="alert">{{ problem }}</p>{% endif %}
+<nav class="tabs" aria-label="Filter by status">
+  {% for value, label, count in filters %}<a href="{% querystring status=value page=None %}"{% if value == status %} aria-current="true"{% endif %}>{{ label }} <span class="count">{{ count }}</span></a>{% endfor %}
+</nav>
+<form method="get" class="filter" role="search">
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  <label for="q">Family or person</label><input id="q" type="search" name="q" value="{{ q }}" dir="auto"><button>Search</button>
+  {% if q %}<a href="{% querystring q=None page=None %}">Clear</a>{% endif %}
+</form>
+{% if rows %}
+<div class="scroll">
+<table>
+  <thead><tr><th>Family</th><th>Status</th><th>People</th><th>Documents</th><th>Still missing</th><th>Created</th></tr></thead>
+  <tbody>
+  {% for case in rows %}
+    <tr>
+      <td class="main-cell"><a class="stretch" href="{% url 'office:case' case.pk %}"><bdi>{{ case.name }}</bdi></a></td>
+      <td><span class="tag {{ case.status }}">{{ case.get_status_display }}</span></td>
+      <td class="number">{{ case.checklist.members|length }}</td>
+      <td class="nowrap">{% if case.checklist.total %}<meter min="0" max="{{ case.checklist.total }}" value="{{ case.checklist.done }}" aria-hidden="true"></meter> {{ case.checklist.done }} of {{ case.checklist.total }}{% endif %}</td>
+      <td class="missing-list">{% if not case.checklist.members %}<span class="muted">Nobody added yet</span>{% elif case.checklist.complete %}<span class="ok-text">Complete</span>{% else %}{% for member in case.checklist.members %}{% if member.missing %}<span><bdi>{{ member.person.full_name }}</bdi>: {{ member.missing|join:", " }}</span>{% endif %}{% endfor %}{% endif %}</td>
+      <td class="nowrap">{{ case.created_at|date:"d/m/Y" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% include "office/_pages.html" %}
+{% else %}<p class="empty">{% if q or status %}No family matches.{% else %}No families yet. They are created here, or while approving a document.{% endif %}</p>{% endif %}
+{% endblock %}

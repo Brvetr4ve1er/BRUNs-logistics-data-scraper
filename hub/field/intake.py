@@ -80,6 +80,8 @@ def open_capture(payload: dict) -> None:
             problem = "This photo names a document that someone else started."
         elif document.pages.filter(page=meta.page).exists():
             problem = f"Page {meta.page} was already received."
+        elif document.status in (Document.Status.APPROVED, Document.Status.REJECTED):
+            problem = "This page arrived after its document was already decided."
         else:
             problem = ""
         if problem:
@@ -101,7 +103,7 @@ def start_reading(document: Document) -> None:
 def _read_failed(payload: dict, error: str) -> None:
     """A person can still type everything in from the photo."""
     document = Document.objects.get(pk=payload["document"])
-    _save_fields(document, document.doc_type, {})
+    _save_fields(document, {})
     Document.objects.filter(pk=document.pk, status=Document.Status.READING).update(
         status=Document.Status.ATTENTION, note="The photo could not be read automatically. Type the fields in.")
 
@@ -116,17 +118,18 @@ def read(payload: dict) -> None:
     reading = read_isolated(pages, document.doc_type, settings.LLAMA_URL)
     with transaction.atomic():
         if Document.objects.filter(pk=document.pk, status=Document.Status.READING).update(
-                status=Document.Status.REVIEW, doc_type=reading.doc_type, note=""):
-            _save_fields(document, reading.doc_type, {f.name: f for f in reading.fields})
+                status=Document.Status.REVIEW, note=""):
+            # The type stays what a person chose, on the phone or in the office.
+            _save_fields(document, {f.name: f for f in reading.fields})
             AuditEntry.record("document.read", obj=document)
 
 
-def _save_fields(document: Document, doc_type: str, readings: dict) -> None:
+def _save_fields(document: Document, readings: dict) -> None:
     """Store readings for every field the type has, without undoing a person's work."""
     confirmed = set(document.fields.filter(confirmed_at__isnull=False).values_list("name", flat=True))
     document.fields.filter(confirmed_at=None).delete()
     rows = []
-    for name, required in FIELDS[doc_type].items():
+    for name, required in FIELDS[document.doc_type].items():
         if name in confirmed:
             continue
         found = readings.get(name)

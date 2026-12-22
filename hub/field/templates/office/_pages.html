@@ -1,0 +1,7 @@
+{% if rows.paginator.num_pages > 1 %}
+<nav class="pages" aria-label="Pages">
+  {% if rows.has_previous %}<a href="{% querystring page=rows.previous_page_number %}" rel="prev">Previous</a>{% endif %}
+  <span>Page {{ rows.number }} of {{ rows.paginator.num_pages }}, {{ rows.paginator.count }} in total</span>
+  {% if rows.has_next %}<a href="{% querystring page=rows.next_page_number %}" rel="next">Next</a>{% endif %}
+</nav>
+{% endif %}

@@ -1,0 +1,78 @@
+<section class="panel" id="panel" aria-label="What was read">
+  <header class="doc-head">
+    <p class="crumb"><a href="{% url 'office:inbox' %}">Inbox</a> <span class="muted">{{ queue }} to check</span></p>
+    <h1>{{ document.get_doc_type_display }}{% if name %} <bdi class="doc-name">{{ name }}</bdi>{% endif %}</h1>
+    <p class="meta">{% include "office/_status.html" %}
+      {% if document.person %}<a href="{% url 'office:person' document.person_id %}"><bdi>{{ document.person.full_name }}</bdi></a>{% endif %}
+      {% if document.case %}<a href="{% url 'office:case' document.case_id %}">Family <bdi>{{ document.case.name }}</bdi></a>
+      {% elif document.case_note %}<span>Family on the phone: <bdi>{{ document.case_note }}</bdi></span>{% endif %}
+      <span class="muted">{% if document.captured_by %}{{ document.captured_by.get_username }}, {% endif %}{{ document.captured_at|default:document.created_at|date:"d/m/Y H:i" }}</span></p>
+    {% if others and editable %}<p class="notice warning">{{ others|join:", " }} also opened this document in the last ten minutes.</p>{% endif %}
+    {% if document.note %}<p class="notice {% if document.status == Status.REJECTED %}error{% else %}warning{% endif %}">{% if document.status == Status.REJECTED %}Rejected: {% endif %}<bdi>{{ document.note }}</bdi></p>{% endif %}
+    {% if expiry %}<p class="notice warning">This document {{ expiry }}.</p>{% endif %}
+    {% if document.status == Status.RECEIVING %}<p class="notice">{{ pages|length }} of {{ document.page_count }} pages arrived. It is read when the last one is here.</p>
+    {% elif document.status == Status.READING %}<p class="notice">The hub is reading this document. <a href="{% url 'office:document' document.pk %}">Look again</a></p>{% endif %}
+  </header>
+
+  {% if editable %}
+  {% if rows %}<ol class="fields">{% for row in rows %}{% include "office/_field.html" %}{% endfor %}</ol>
+  <p class="keys muted"><kbd>Enter</kbd> confirms and goes on. <kbd>↑</kbd> <kbd>↓</kbd> move. <kbd>Esc</kbd> undoes your typing. <kbd>Page Up</kbd> <kbd>Page Down</kbd> change the page. <kbd>Alt</kbd>+<kbd>R</kbd> rotates.</p>
+  {% else %}<p class="empty">This type is kept as a picture. There is nothing to type in.</p>{% endif %}
+  {% elif rows and decided %}
+  <dl class="values">{% for row in rows %}
+    <div><dt>{{ row.label }}</dt><dd><bdi>{{ row.value|default:"—" }}</bdi></dd></div>{% endfor %}
+  </dl>
+  {% endif %}
+
+  <section class="decision" id="decision" aria-label="Decision">
+    {% if editable %}
+    {% if problems %}<ul class="notice error">{% for label, reason in problems %}<li>{{ label }}: {{ reason }}</li>{% endfor %}</ul>{% endif %}
+    <div class="row">
+      {% if blocked %}<button type="button" class="primary" disabled>Approve</button>
+      <span class="left"><strong>{{ left }}</strong> left to check</span>
+      {% else %}<a class="button primary" data-approve href="{% url 'office:approve' document.pk %}?seen={{ seen }}">Approve</a>
+      <span class="left">Everything is checked.</span>{% endif %}
+      <a class="button" href="{% url 'office:next' %}?after={{ document.pk }}">Skip for now</a>
+    </div>
+    {% endif %}
+    {% if editable or document.status == Status.RECEIVING %}
+    <div class="actions">
+    <details>
+      <summary>Reject</summary>
+      <form method="post" action="{% url 'office:reject' document.pk %}" class="stack">
+        {% csrf_token %}<input type="hidden" name="seen" value="{{ seen }}">
+        <label for="reason">Reason, shown on the phone</label>
+        <input id="reason" name="reason" list="reasons" maxlength="300" required autocomplete="off">
+        <datalist id="reasons">{% for reason in reject_reasons %}<option value="{{ reason }}"></option>{% endfor %}</datalist>
+        <div class="row"><button class="danger">Reject this document</button></div>
+      </form>
+    </details>
+    <details>
+      <summary>{% if editable %}Wrong type, or badly read{% else %}A page will never come{% endif %}</summary>
+      {% if editable %}
+      <form method="post" action="{% url 'office:change-type' document.pk %}" class="row">
+        {% csrf_token %}<input type="hidden" name="seen" value="{{ seen }}">
+        <label for="doc_type">Type</label>
+        <select id="doc_type" name="doc_type">{% for value, label in types %}<option value="{{ value }}"{% if value == document.doc_type %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button>Change type and read again</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{% url 'office:read-again' document.pk %}">
+        {% csrf_token %}<input type="hidden" name="seen" value="{{ seen }}">
+        <button{% if not pages %} disabled{% endif %}>{% if document.status == Status.RECEIVING %}Read the pages that arrived{% else %}Read again{% endif %}</button>
+        <span class="muted">{% if editable %}Fields you already checked keep their values.{% else %}Use this when the other pages will never come.{% endif %}</span>
+      </form>
+      {% if user.is_hub_admin %}<p><a class="danger-link" href="{% url 'office:delete-document' document.pk %}">Delete this document</a></p>{% endif %}
+    </details>
+    </div>
+    {% elif decided %}
+    <form method="post" action="{% url 'office:reopen' document.pk %}" class="row">
+      {% csrf_token %}<input type="hidden" name="seen" value="{{ seen }}">
+      <span class="muted">{{ document.get_status_display }}{% if document.reviewed_by %} by {{ document.reviewed_by.get_username }}{% endif %}, {{ document.reviewed_at|date:"d/m/Y H:i" }}.</span>
+      <button>Open again to correct it</button>
+      {% if user.is_hub_admin %}<a class="danger-link" href="{% url 'office:delete-document' document.pk %}">Delete this document</a>{% endif %}
+    </form>
+    {% elif user.is_hub_admin %}<p><a class="danger-link" href="{% url 'office:delete-document' document.pk %}">Delete this document</a></p>
+    {% endif %}
+  </section>
+</section>
