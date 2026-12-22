@@ -11,7 +11,7 @@ const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "hub-e2e-"));
 const hubFolder = path.join(temporary, "hub"); // a copy, so that a test can publish a new version of the app
 const python = process.platform === "win32" ? ".venv/Scripts/python.exe" : ".venv/bin/python";
 const env = { ...process.env, HUB_DEV: "1", HUB_DATA: path.join(temporary, "data"), PYTHONDONTWRITEBYTECODE: "1" };
-const phones = [];
+const phones = []; // and office browsers: everything to close at the end
 let port;
 let server;
 
@@ -95,6 +95,28 @@ async function cameraFile(name, style) {
   return file;
 }
 
+/** Puts one of the made-up documents in front of the fake camera: phone({ name }) then sees it. */
+function specimen(name, code) {
+  const frame = execFileSync(path.join(SOURCE, python), ["-c",
+    `import sys\nfrom tests.fixtures.extract import specimens as s\nsys.stdout.buffer.write(${code})`],
+  { cwd: SOURCE, maxBuffer: 2 ** 26 });
+  fs.writeFileSync(path.join(temporary, `${name}.mjpeg`), Buffer.concat([frame, frame]));
+}
+
+/** Opens and reads everything that has arrived, with the real models, then stops. */
+const work = () => execFileSync(path.join(SOURCE, python), ["manage.py", "worker", "--once"], { cwd: hubFolder, env });
+
+/** The office PC's browser, not signed in. */
+async function office() {
+  const browser = await chromium.launch();
+  phones.push(browser);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.errors = [];
+  page.on("console", message => message.type() === "error" && page.errors.push(message.text()));
+  page.on("pageerror", error => page.errors.push(String(error)));
+  return page;
+}
+
 /** A phone. With `installed` it behaves as if opened from the home screen. */
 async function phone({ installed = true, name = "clear", style = "", folder, script, ...options } = {}) {
   folder ??= fs.mkdtempSync(path.join(temporary, "phone-"));
@@ -115,4 +137,4 @@ async function phone({ installed = true, name = "clear", style = "", folder, scr
   return page;
 }
 
-module.exports = { enrolLink, hubFolder, inHub, phone, setUp, start, stop, tearDown, url };
+module.exports = { enrolLink, hubFolder, inHub, office, phone, setUp, specimen, start, stop, tearDown, url, work };

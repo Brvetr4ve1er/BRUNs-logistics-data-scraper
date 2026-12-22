@@ -29,10 +29,12 @@ def read_isolated(pages: list[bytes], doc_type: str, llama_url: str = "", timeou
     except subprocess.TimeoutExpired as error:
         raise ReadError(f"Reading took longer than {timeout:.0f} seconds.") from error
     if done.returncode:
-        # Only the last line: a traceback could quote document text into the logs.
-        tail = done.stderr.decode(errors="replace").strip().splitlines()[-1:]
-        raise ReadError(f"Reader stopped ({done.returncode}): {''.join(tail)[:200]}")
+        # What it printed is not repeated: it could quote the document.
+        raise ReadError(f"The reader stopped unexpectedly (exit code {done.returncode}).")
     try:
-        return DocumentReading.from_json(json.loads(done.stdout))
+        answer = json.loads(done.stdout)
+        if "error" in answer:
+            raise ReadError(answer["error"])
+        return DocumentReading.from_json(answer)
     except (ValueError, KeyError, TypeError) as error:
         raise ReadError("Reader returned an unusable answer.") from error

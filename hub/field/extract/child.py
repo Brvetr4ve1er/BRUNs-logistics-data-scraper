@@ -11,9 +11,12 @@ def main() -> None:
     request = json.loads(sys.stdin.buffer.read())
     from field.extract.reader import read_document
 
-    result = read_document([base64.b64decode(p) for p in request["pages"]],
-                           request["doc_type"], request["llama_url"])
-    json.dump(result.to_json(), answer, ensure_ascii=False)
+    try:
+        result = read_document([base64.b64decode(p) for p in request["pages"]],
+                               request["doc_type"], request["llama_url"]).to_json()
+    except (ValueError, RuntimeError) as error:  # the reader words these itself, without document text
+        result = {"error": str(error)}
+    json.dump(result, answer, ensure_ascii=False)
     answer.flush()
 
 

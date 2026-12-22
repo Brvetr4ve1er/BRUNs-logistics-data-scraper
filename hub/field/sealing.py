@@ -34,13 +34,21 @@ def _key_path() -> Path:
 
 def create_key() -> str:
     """Create the hub's key pair. Returns the secret so it can be backed up on paper."""
-    path = _key_path()
-    if path.exists():
-        raise SealError(f"A hub key already exists at {path}. Replacing it would lose every sealed photo.")
     secret = str(pyrage.x25519.Identity.generate())
-    _write_atomic(path, _protect(secret.encode()))
-    _identity.cache_clear()
+    import_key(secret)
     return secret
+
+
+def has_key() -> bool:
+    return _key_path().exists()
+
+
+def import_key(secret: str) -> None:
+    """Install a key, for example the one kept on paper. Never replaces an existing one."""
+    if has_key():
+        raise SealError(f"A hub key already exists at {_key_path()}. Replacing it would lose every sealed photo.")
+    _write_atomic(_key_path(), _protect(secret.encode()))
+    _identity.cache_clear()
 
 
 @lru_cache(maxsize=1)
@@ -61,7 +69,11 @@ def key_id() -> str:
 
 
 def _protect(data: bytes) -> bytes:
-    """On Windows, tie the key to this Windows account (DPAPI). Copied files are then useless."""
+    """On Windows, tie the key to this PC (DPAPI), so a copied file is useless elsewhere.
+
+    Not to one account: setup runs as administrator and the services under their
+    own accounts. On the PC itself, folder permissions decide who may read it.
+    """
     return _dpapi("CryptProtectData", data) if sys.platform == "win32" else data
 
 
@@ -78,9 +90,10 @@ def _dpapi(function: str, data: bytes) -> bytes:  # pragma: no cover - Windows o
 
     source = Blob(len(data), ctypes.cast(ctypes.create_string_buffer(data, len(data)), ctypes.POINTER(ctypes.c_char)))
     result = Blob()
-    CRYPTPROTECT_UI_FORBIDDEN = 0x1
+    CRYPTPROTECT_UI_FORBIDDEN, CRYPTPROTECT_LOCAL_MACHINE = 0x1, 0x4
+    flags = CRYPTPROTECT_UI_FORBIDDEN | (CRYPTPROTECT_LOCAL_MACHINE if function == "CryptProtectData" else 0)
     if not getattr(ctypes.windll.crypt32, function)(
-            ctypes.byref(source), None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, ctypes.byref(result)):
+            ctypes.byref(source), None, None, None, None, flags, ctypes.byref(result)):
         raise ctypes.WinError()
     try:
         return ctypes.string_at(result.data, result.size)
@@ -99,7 +112,8 @@ def capture_path(capture_id: UUID) -> Path:
 def store(capture_id: UUID, sealed: bytes) -> None:
     """Write the file so that it either exists completely or not at all."""
     path = capture_path(capture_id)
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # No mode here: on Windows 0o700 would lock out the worker's account. The data folder is private already.
+    path.parent.mkdir(parents=True, exist_ok=True)
     _write_atomic(path, sealed)
 
 

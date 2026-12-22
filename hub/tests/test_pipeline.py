@@ -183,3 +183,23 @@ def test_tampering_behind_the_triggers_shows(make_user):
         cursor.execute("DROP TRIGGER audit_no_update")
         cursor.execute("UPDATE field_auditentry SET actor='someone else' WHERE id=%s", [first.pk])
     assert AuditEntry.first_broken() == first.pk
+
+
+def test_a_key_is_never_replaced():
+    before = sealing.key_id()
+    with pytest.raises(sealing.SealError, match="already exists"):
+        sealing.import_key("AGE-SECRET-KEY-1ANOTHER")
+    assert sealing.key_id() == before
+
+
+def test_a_crashing_reader_does_not_leak_what_it_printed(monkeypatch):
+    crash = subprocess.CompletedProcess([], -11, stdout=b"", stderr=b"BENALI Amina 123456789")
+    monkeypatch.setattr(isolated.subprocess, "run", lambda *_, **__: crash)
+    with pytest.raises(isolated.ReadError) as error:
+        isolated.read_isolated([b""], "PASSPORT")
+    assert "exit code -11" in str(error.value) and "BENALI" not in str(error.value)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_windows_ties_the_key_to_this_pc():
+    assert sealing._unprotect(sealing._protect(b"secret")) == b"secret"
