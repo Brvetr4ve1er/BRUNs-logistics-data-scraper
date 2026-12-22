@@ -68,6 +68,14 @@ def test_a_worker_killed_mid_job_loses_nothing(phone, jpeg, reader):
     assert Job.objects.get(pk=job.pk).attempts == 2
 
 
+def test_new_photos_are_filed_before_older_ones_are_read(phone, jpeg, reader):
+    phone.put(*phone.seal(jpeg))
+    jobs.run_one()
+    phone.put(*phone.seal(jpeg))
+    jobs.run_one()
+    assert [d.status for d in Document.objects.all()] == ["reading", "reading"]
+
+
 def test_a_file_that_always_fails_is_set_aside(phone, jpeg, monkeypatch):
     def broken(*a, **k):
         raise isolated.ReadError("nope")

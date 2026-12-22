@@ -11,6 +11,7 @@ from datetime import timedelta
 from typing import Callable
 
 from django.db import close_old_connections, connection, transaction
+from django.db.models import Case, Q, Value, When
 from django.utils import timezone
 
 from .models import Job
@@ -45,8 +46,11 @@ def claim() -> Job | None:
     """Take the next due job, including one whose worker died."""
     now = timezone.now()
     with transaction.atomic():
-        job = (Job.objects.filter(state=Job.State.QUEUED, run_after__lte=now)
-               | Job.objects.filter(state=Job.State.RUNNING, lease_until__lt=now)).order_by("run_after", "id").first()
+        due = Job.objects.filter(Q(state=Job.State.QUEUED, run_after__lte=now)
+                                 | Q(state=Job.State.RUNNING, lease_until__lt=now))
+        # Opening a photo takes a moment and makes it visible in the office;
+        # reading one can take minutes. So a new photo never waits behind reading.
+        job = due.order_by(Case(When(kind="open", then=Value(0)), default=Value(1)), "run_after", "id").first()
         if job is None:
             return None
         job.state = Job.State.RUNNING

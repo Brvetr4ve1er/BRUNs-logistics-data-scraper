@@ -1,13 +1,8 @@
 import base64
 import hashlib
 import io
-import os
-import tempfile
 import time
 import uuid
-
-os.environ.setdefault("HUB_DEV", "1")
-os.environ["HUB_DATA"] = tempfile.mkdtemp(prefix="hub-test-")
 
 import pytest
 from cryptography.hazmat.primitives import hashes, serialization
