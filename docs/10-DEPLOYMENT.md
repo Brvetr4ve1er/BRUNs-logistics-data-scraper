@@ -9,7 +9,7 @@ How to install, run, troubleshoot, and back up BRUNs.
   fits in the rest)
 - 20 GB free disk (Ollama models ~5 GB, app ~500 MB, transient PDF storage)
 - A modern x86_64 CPU (no GPU required; GPU accelerates Ollama but is optional)
-- Local network access (for Power BI to hit the BI bridge over LAN)
+- Power BI on the same computer (another machine needs `BRUNS_API_HOST`, see below)
 
 ## Install procedure
 
@@ -85,6 +85,8 @@ shipping a release.
 |----------|---------|---------|
 | `BRUNS_DATA_DIR` | Where SQLite databases live | `data/` |
 | `BRUNS_API_PORT` | Flask server port | `7845` |
+| `BRUNS_API_HOST` | Network address to listen on. `0.0.0.0` exposes all data to the network, with no login | `127.0.0.1` |
+| `BRUNS_TRUSTED_HOSTS` | Extra host names or IPs the server answers to | none |
 | `BRUNS_INPUT_DIR` | Where uploaded PDFs are saved | `data/input/` |
 | `BRUNS_TRAVEL_INPUT_DIR` | Travel uploads directory | `data/input/travel/` |
 | `BRUNS_LOGISTICS_DB` | Full path to logistics.db | `data/logistics.db` |

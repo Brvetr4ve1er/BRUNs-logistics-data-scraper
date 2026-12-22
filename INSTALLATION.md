@@ -193,15 +193,22 @@ kill <pid>
 Or change the port: `set BRUNS_API_PORT=7846` (Windows) /
 `export BRUNS_API_PORT=7846` (bash) before launching.
 
-### CORS blocked when Power BI is on a different machine
+### Power BI or a browser on another machine cannot connect
 
-By default the app accepts requests only from `localhost` / `127.0.0.1`.
-For LAN-machine access, set the env var before launching:
+The app has no login, so it only accepts connections from the computer it runs
+on. Opening it to the network lets **anyone on that network read and change all
+data, including passports**. Do this only on a network you control, never on
+shared or public Wi-Fi:
 ```cmd
-set BRUNS_CORS_ORIGINS=http://10.0.0.5:*,http://192.168.1.20:*
+set BRUNS_API_HOST=0.0.0.0
+set BRUNS_TRUSTED_HOSTS=192.168.1.10
 START_APP.bat
 ```
-(Comma-separated explicit origins. Wildcards in path/port are not regex-supported here.)
+`BRUNS_TRUSTED_HOSTS` is the address other machines type to reach this computer
+(comma-separated if there are several). Requests to any other name get a 400.
+
+Only if a web page on another machine calls the API, also list that page's exact
+origin, port included: `set BRUNS_CORS_ORIGINS=http://192.168.1.20:8080`
 
 ### "ImportError: DLL load failed" on Windows
 

@@ -8,11 +8,11 @@ or any HTTP client can consume the JSON endpoints.
 
 | | |
 |---|---|
-| Default host | `0.0.0.0` (binds all interfaces) |
+| Default host | `127.0.0.1`, this computer only (override with `BRUNS_API_HOST`) |
 | Default port | `7845` |
 | Start | `python -m core.api.server` or `START_APP.bat` |
 | Data dir | `data/` (override with `BRUNS_DATA_DIR`) |
-| CORS | Enabled on `/api/*`, currently `origins="*"` (all origins) |
+| CORS | Enabled on `/api/*` for `localhost` origins (override with `BRUNS_CORS_ORIGINS`) |
 | Encoding | UTF-8 native (`JSON_AS_ASCII = False` — French chars survive) |
 | Pagination cap | `page_size` hard-capped at 200 |
 
@@ -295,23 +295,17 @@ endpoint is designed for live freshness, not bulk extract.
 
 ## Authentication and security
 
-**Currently:** None. The server binds to `0.0.0.0` and CORS is `origins="*"`.
+**There is no login.** What limits access instead:
 
-**Acceptable because:** The intended deployment is a single laptop, single
-operator, private LAN.
+| Control | Behaviour | Override |
+|---|---|---|
+| Network binding | Reachable from this computer only | `BRUNS_API_HOST` |
+| Host check | Other host names get a 400 (stops DNS rebinding) | `BRUNS_TRUSTED_HOSTS` |
+| Cross-site check | Changes triggered by another website get a 403 (CSRF) | none |
+| CORS on `/api/*` | `localhost` and `127.0.0.1` origins only | `BRUNS_CORS_ORIGINS` |
 
-**To restrict to localhost only**, the last line of `core/api/server.py`:
-```python
-# Change from:
-app.run(host="0.0.0.0", port=port, debug=False)
-# To:
-app.run(host="127.0.0.1", port=port, debug=False)
-```
-
-Also restrict CORS:
-```python
-CORS(app, resources={r"/api/*": {"origins": ["http://localhost:*", "http://127.0.0.1:*"]}})
-```
+Setting `BRUNS_API_HOST=0.0.0.0` lets anyone on the network read and change all
+data. See "Power BI or a browser on another machine" in `INSTALLATION.md`.
 
 **Known gaps:** No CSRF protection on state-changing HTMX endpoints. No auth
 on upload/edit/delete routes. These are tracked in

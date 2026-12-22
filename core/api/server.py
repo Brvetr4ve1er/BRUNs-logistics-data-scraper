@@ -110,6 +110,40 @@ else:
     _cors_origins = _default_cors_origins
 CORS(app, resources={r"/api/*": {"origins": _cors_origins}})
 
+# ─── Who may talk to this server ──────────────────────────────────────────────
+# There is no login, so the server is reachable from this computer only unless
+# someone opts in with BRUNS_API_HOST. Anyone who can reach it can read and edit
+# every passport and shipment.
+BIND_HOST = os.environ.get("BRUNS_API_HOST", "").strip() or "127.0.0.1"
+_LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
+
+# Only answer to known names. Otherwise a web page can point its own domain at
+# 127.0.0.1 (DNS rebinding) and read this app through the operator's browser.
+app.config["TRUSTED_HOSTS"] = _LOCAL_HOSTS + [
+    h.strip() for h in os.environ.get("BRUNS_TRUSTED_HOSTS", "").split(",") if h.strip()
+]
+
+
+@app.before_request
+def _block_cross_site_requests():
+    """Refuse browser requests that another website triggered (CSRF).
+
+    Browsers attach these headers themselves and page scripts cannot forge
+    them, so no per-form token is needed. Clients that send neither header,
+    such as Power BI and curl, are not browsers acting for a user and pass.
+    """
+    request.host  # raises 400 when the Host header is not trusted
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    site = request.headers.get("Sec-Fetch-Site")
+    origin = request.headers.get("Origin")
+    if site is not None:
+        allowed = site in ("same-origin", "none")
+    else:
+        allowed = origin is None or origin == request.host_url.rstrip("/")
+    if not allowed:
+        abort(403, "Blocked: this request came from another website.")
+
 # Both databases live at <repo>/data/ — one canonical location.
 DATA_DIR     = os.environ.get("BRUNS_DATA_DIR", os.path.join(ROOT_DIR, "data"))
 LOGISTICS_DB = os.environ.get("BRUNS_LOGISTICS_DB",
@@ -2582,4 +2616,7 @@ if __name__ == "__main__":
     print(f"  Power BI:   http://localhost:{port}/api/logistics/shipments_full")
     print(f"  Parquet:    http://localhost:{port}/api/logistics/shipments_full.parquet")
     print(f"{'='*60}\n")
-    app.run(host="0.0.0.0", port=port, debug=False)
+    if BIND_HOST not in ("127.0.0.1", "localhost", "::1"):
+        log.warning("Listening on %s with NO LOGIN: anyone on that network can "
+                    "read and change all data.", BIND_HOST)
+    app.run(host=BIND_HOST, port=port, debug=False)
